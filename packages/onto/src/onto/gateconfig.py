@@ -13,12 +13,13 @@ from __future__ import annotations
 import json
 import re
 
+from . import paths
 from .config import CONFIG_FILE, Config, matches
 from .report import ERROR, Violation
 
 RULE = "gate-config"
 SETTINGS = ".claude/settings.json"
-EDITS = ("Edit", "Write")
+EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 # Event -> (what the hook's command has to run, the tools its matcher has to cover).
 HOOKS = {
     "PreToolUse": (r"\bonto guard\b", EDITS),
@@ -45,8 +46,9 @@ def problems(cfg: Config) -> list[Violation]:
             )
         )
     sources = [cfg.workflow_schema, *(c.schema for c in cfg.contexts.values()), *cfg.gate_shapes]
+    protected = tuple(paths.fold(cfg, pattern) for pattern in cfg.protected)
     for rel in sorted({cfg.rel(source) for source in sources}):
-        if not matches(rel, cfg.protected):
+        if not matches(paths.fold(cfg, rel), protected):
             out.append(
                 found(
                     f"[guard] protected does not cover {rel}, so it changes without an "
@@ -55,7 +57,8 @@ def problems(cfg: Config) -> list[Violation]:
                     f"add {rel}, or a glob that matches it, to protected",
                 )
             )
-    if _ITSELF.fullmatch(cfg.base_ref.strip()):
+    flags = re.IGNORECASE if paths.ignores_case(cfg.root) else 0
+    if re.fullmatch(_ITSELF.pattern, cfg.base_ref.strip(), flags):
         out.append(
             found(
                 f"[workflow] base_ref is {cfg.base_ref}, the branch itself, so the gates "
@@ -89,13 +92,42 @@ def hooks_missing(cfg: Config) -> list[Violation]:
     ]
 
 
+def _shell_code(command: str) -> str:
+    """Strip unquoted `#...` shell comments so commented-out hook commands do not match."""
+    out: list[str] = []
+    quote: str | None = None
+    escaped = False
+    for index, ch in enumerate(command):
+        if escaped:
+            out.append(ch)
+            escaped = False
+            continue
+        if ch == "\\" and quote != "'":
+            out.append(ch)
+            escaped = True
+            continue
+        if ch in ("'", '"'):
+            quote = None if quote == ch else (ch if quote is None else quote)
+            out.append(ch)
+            continue
+        if ch == "#" and quote is None and (index == 0 or command[index - 1].isspace()):
+            break
+        out.append(ch)
+    return "".join(out)
+
+
 def _registered(registered, event: str, command: str, tools: tuple[str, ...]) -> bool:
     groups = registered.get(event, []) if isinstance(registered, dict) else []
     for group in groups if isinstance(groups, list) else []:
         if not isinstance(group, dict) or not _covers(group.get("matcher"), tools):
             continue
         for hook in group.get("hooks", []) if isinstance(group.get("hooks"), list) else []:
-            if isinstance(hook, dict) and re.search(command, str(hook.get("command", ""))):
+            if (
+                isinstance(hook, dict)
+                and hook.get("type", "command") == "command"
+                and isinstance(hook.get("command"), str)
+                and re.search(command, _shell_code(hook["command"]))
+            ):
                 return True
     return False
 

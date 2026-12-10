@@ -238,10 +238,16 @@ class Glossary:
             return Resolution(text, "exact", (exact,))
 
         key = norm(text)
-        # Also try the singular and the plural: "Findings" and "cited utterance"
-        # are spellings of terms, not new names.
-        singular = key[:-1] if key.endswith("s") and len(key) > 3 else key
-        candidates = tuple(dict.fromkeys((key, singular, key + "s")))
+        # Also try the singular and the plural: "Findings", "log entries" and
+        # "cited utterance" are spellings of terms, not new names.
+        singulars: list[str] = []
+        if key.endswith("ies") and len(key) > 4:
+            singulars.append(key[:-3] + "y")
+        if key.endswith(("ses", "xes", "zes", "ches", "shes")) and len(key) > 4:
+            singulars.append(key[:-2])
+        if key.endswith("s") and len(key) > 3:
+            singulars.append(key[:-1])
+        candidates = tuple(dict.fromkeys((key, *singulars, key + "s")))
 
         for candidate in candidates:
             if candidate in self._by_alias:

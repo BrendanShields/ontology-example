@@ -191,14 +191,14 @@ class _Hidden:
 
 
 def _local_names(tree: ast.Module) -> dict[str, str]:
-    """Local name -> the name it was imported or assigned from: `import X as Y`, `Y = X`."""
+    """Module-level aliases: `from ... import X as Y`, `Y = X`."""
     names: dict[str, str] = {}
-    for node in ast.walk(tree):
+    for node in tree.body:
         if isinstance(node, ast.ImportFrom):
             for alias in node.names:
                 if alias.asname:
                     names[alias.asname] = alias.name
-    for node in ast.walk(tree):
+    for node in tree.body:
         if (
             isinstance(node, ast.Assign)
             and len(node.targets) == 1
@@ -221,7 +221,10 @@ def _named(node: ast.AST, names: dict[str, str]) -> str | None:
 class _Producers(ast.NodeVisitor):
     def __init__(self, rel: str, glossary: Glossary, bound: list[Term], names: dict[str, str]):
         self.rel = rel
-        self.names = names
+        # Each frame is (aliases, is_class). In Python, a class body is not an enclosing
+        # lexical scope for methods defined inside it, so functions inherit from the nearest
+        # non-class frame.
+        self._names_stack: list[tuple[dict[str, str], bool]] = [(dict(names), False)]
         self.rules = {t.parent: set() for t in bound if t.kind == "value"}
         for term in bound:
             if term.kind == "value":
@@ -239,21 +242,74 @@ class _Producers(ast.NodeVisitor):
         self._functions = 0
         self._compared: set[int] = set()
 
+    @property
+    def names(self) -> dict[str, str]:
+        return self._names_stack[-1][0]
+
     # Only code inside a function binds: a module-level table produces nothing by itself.
     def _where(self) -> str | None:
         return f"{self.rel}::{'.'.join(self._scope)}" if self._functions else None
 
     def _enter(self, node, function: bool) -> None:
+        if function:
+            # Decorators evaluate in the enclosing scope, not inside the function body.
+            for decorator in node.decorator_list:
+                self.visit(decorator)
+            parent = next(frame for frame, is_cls in reversed(self._names_stack) if not is_cls)
+            local = dict(parent)
+            for arg in (
+                *node.args.posonlyargs,
+                *node.args.args,
+                *node.args.kwonlyargs,
+                *(a for a in (node.args.vararg, node.args.kwarg) if a is not None),
+            ):
+                local[arg.arg] = ""
+            self._names_stack.append((local, False))
+        else:
+            self._names_stack.append((dict(self.names), True))
         self._scope.append(node.name)
         self._functions += function
         if function:
             # A default or an annotation in the signature names a term without producing it.
-            for child in (*node.decorator_list, *node.body):
+            for child in node.body:
                 self.visit(child)
         else:
             self.generic_visit(node)
         self._functions -= function
+        self._names_stack.pop()
         self._scope.pop()
+
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            self.names[alias.asname or alias.name.split(".", 1)[0]] = ""
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        for alias in node.names:
+            if alias.name != "*":
+                self.names[alias.asname or alias.name] = alias.name
+        self.generic_visit(node)
+
+    def _bind_target(self, target: ast.AST, value: ast.AST | None) -> None:
+        if isinstance(target, ast.Name):
+            if isinstance(value, (ast.Name, ast.Attribute)):
+                self.names[target.id] = _named(value, self.names) or ""
+            else:
+                self.names[target.id] = ""
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for elt in target.elts:
+                self._bind_target(elt, None)
+
+    def visit_Assign(self, node: ast.Assign) -> None:
+        self.generic_visit(node)
+        value = node.value if len(node.targets) == 1 else None
+        for target in node.targets:
+            self._bind_target(target, value)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        self.generic_visit(node)
+        if node.value is not None:
+            self._bind_target(node.target, node.value)
 
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
         self._enter(node, False)
@@ -266,9 +322,37 @@ class _Producers(ast.NodeVisitor):
 
     def visit_Compare(self, node: ast.Compare) -> None:
         for operand in (node.left, *node.comparators):
-            members = operand.elts if isinstance(operand, (ast.Tuple, ast.List, ast.Set)) else ()
-            self._compared.update(id(n) for n in (operand, *members))
+            self._mark_compared(operand)
         self.generic_visit(node)
+
+    def _mark_compared(self, node: ast.AST) -> None:
+        self._compared.add(id(node))
+        if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+            for element in node.elts:
+                self._mark_compared(element)
+        elif isinstance(node, ast.Dict):
+            for key in node.keys:
+                if key is not None:
+                    self._mark_compared(key)
+        elif isinstance(node, ast.Attribute) and node.attr in ("value", "name"):
+            self._mark_compared(node.value)
+        elif isinstance(node, ast.IfExp):
+            self._mark_compared(node.body)
+            self._mark_compared(node.orelse)
+        elif isinstance(node, ast.BinOp):
+            self._mark_compared(node.left)
+            self._mark_compared(node.right)
+        elif isinstance(node, ast.BoolOp):
+            for value in node.values:
+                self._mark_compared(value)
+        elif isinstance(node, ast.Call) and _named(node.func, self.names) in (
+            "frozenset",
+            "set",
+            "tuple",
+            "list",
+        ):
+            for arg in node.args:
+                self._mark_compared(arg)
 
     def visit_match_case(self, node: ast.match_case) -> None:
         self._compared.update(id(n) for n in ast.walk(node.pattern))
@@ -444,9 +528,9 @@ def _proof(ws, ctx: Context, glossary: Glossary, binding: Binding, rows: dict):
 
     proofs = []
     for item in using:
-        passing = tuple(sorted(test for test, result in tests_of(item).items() if result == "pass"))
-        if item.status == "done" and passing:
-            proofs.append(Proof(item.id, passing))
+        tests = tests_of(item)
+        if item.status == "done" and tests and all(result == "pass" for result in tests.values()):
+            proofs.append(Proof(item.id, tuple(sorted(tests))))
     if proofs:
         return proofs, None
 

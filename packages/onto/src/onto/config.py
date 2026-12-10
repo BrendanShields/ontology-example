@@ -117,11 +117,15 @@ def find_root(start: Path | None = None) -> Path:
     )
 
 
-def _globs(path: Path, context: str, body: dict, key: str) -> tuple[str, ...]:
+def _globs(
+    path: Path, section: str, body: dict, key: str, default: tuple[str, ...] = ()
+) -> tuple[str, ...]:
     """A list of globs under the repository. A bare string would be read one character
     at a time, and its `/` would send a scan across the whole filesystem."""
-    value = body.get(key, [])
-    where = f"{path}: [contexts.{context}] {key}"
+    if key not in body:
+        return default
+    value = body[key]
+    where = f"{path}: [{section}] {key}"
     if not isinstance(value, list) or not all(isinstance(glob, str) for glob in value):
         raise ConfigError(f'{where} must be a list of globs, such as ["apps/<app>/**"]')
     for glob in value:
@@ -151,13 +155,13 @@ def load_config(root: Path | None = None) -> Config:
         contexts[name] = Context(
             name=name,
             schema=root / body["schema"],
-            paths=_globs(path, name, body, "paths"),
-            domain_paths=_globs(path, name, body, "domain_paths"),
+            paths=_globs(path, f"contexts.{name}", body, "paths"),
+            domain_paths=_globs(path, f"contexts.{name}", body, "domain_paths"),
             pydantic=root / body["pydantic"] if "pydantic" in body else None,
             json_schema=root / body["json_schema"] if "json_schema" in body else None,
             glossary_json=root / body["glossary_json"] if "glossary_json" in body else None,
             docs=root / body["docs"] if "docs" in body else None,
-            write_paths=_globs(path, name, body, "write_paths"),
+            write_paths=_globs(path, f"contexts.{name}", body, "write_paths"),
             bindings_json=root / body["bindings_json"] if "bindings_json" in body else None,
         )
 
@@ -171,15 +175,15 @@ def load_config(root: Path | None = None) -> Config:
         workflow_json_schema=root
         / workflow.get("json_schema", "ontology/schemas/workflow.schema.json"),
         workflow_shacl=root / workflow.get("shacl", "ontology/shapes/workflow.shacl.ttl"),
-        gate_shapes=tuple(root / p for p in workflow.get("gates", ())),
+        gate_shapes=tuple(root / p for p in _globs(path, "workflow", workflow, "gates")),
         cq_dir=root / workflow.get("competency_questions", "ontology/cq"),
         work_dir=work_dir,
         evidence_dir=work_dir / "evidence",
         audit_dir=root / workflow.get("decision_log", ".audit"),
         prov_dir=root / workflow.get("provenance", DEFAULT_PROV),
         base_ref=workflow.get("base_ref", "origin/main"),
-        protected=tuple(guard.get("protected", ())),
-        gate_files=tuple(guard.get("gate_files", GATE_FILES)),
+        protected=_globs(path, "guard", guard, "protected"),
+        gate_files=_globs(path, "guard", guard, "gate_files", GATE_FILES),
         on_open_ocr=on_open_ocr,
         contexts=contexts,
         workflow_docs=root / workflow["docs"] if "docs" in workflow else None,

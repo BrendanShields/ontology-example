@@ -35,7 +35,9 @@ def missing(cfg: Config) -> list[Violation]:
     """One violation per derived rule that the settings file does not deny."""
     try:
         settings = json.loads((cfg.root / SETTINGS).read_text(encoding="utf-8"))
-        denied = settings.get("permissions", {}).get("deny", [])
+        permissions = settings.get("permissions") if isinstance(settings, dict) else None
+        raw = permissions.get("deny") if isinstance(permissions, dict) else None
+        denied = raw if isinstance(raw, list) else []
     except (OSError, ValueError, AttributeError):
         denied = []
     return [

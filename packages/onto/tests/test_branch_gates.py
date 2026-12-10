@@ -252,3 +252,38 @@ def test_outside_a_git_repository_there_is_no_branch_to_judge(tmp_path, monkeypa
     monkeypatch.setenv("ONTO_ROOT", str(scratch.root))
     touch(scratch, GLOSSARY)
     assert changes.branch_problems(scratch.ws(), stop=True) == []
+
+
+def test_touching_an_already_done_ocr_from_base_does_not_approve_new_ontology_edits(repo):
+    # OCR-0001 was already done on main; touching it on this branch does not cover new edits.
+    touch(repo, GLOSSARY)
+    touch(repo, "work/OCR-0001.md")
+    assert unrequested(repo) == [GLOSSARY]
+
+
+def test_onto_toml_write_paths_change_triggers_bindings_drift_at_stop(repo, monkeypatch, capsys):
+    pytest.importorskip("linkml")
+    toml = repo.root / "onto.toml"
+    toml.write_text(
+        toml.read_text().replace(
+            'write_paths = ["apps/call-qa-agent/src/call_qa_agent/session.py"]',
+            "write_paths = []",
+        ),
+        encoding="utf-8",
+    )
+    code, out = run(*STOP, stdin={"hook_event_name": "Stop"}, monkeypatch=monkeypatch, capsys=capsys)
+    assert code == BLOCK and changes.GENERATED in out.err and "call-qa.bindings.json" in out.err
+
+
+def test_case_folded_protected_still_enforces_ontology_change_is_requested(repo):
+    from onto import paths
+
+    if not paths.ignores_case(repo.ws().cfg.root):
+        pytest.skip("volume is case-sensitive")
+    toml = repo.root / "onto.toml"
+    toml.write_text(
+        toml.read_text().replace('"ontology/domains/**"', '"ONTOLOGY/domains/**"'),
+        encoding="utf-8",
+    )
+    touch(repo, GLOSSARY)
+    assert unrequested(repo) == [GLOSSARY]

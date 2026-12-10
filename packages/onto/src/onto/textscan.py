@@ -52,7 +52,7 @@ class DeniedMatcher:
         lines = text.split("\n")
         hits: list[Hit] = []
         for index, (start, _, word) in enumerate(tokens):
-            if _singular(word) not in self._first_words and word not in self._first_words:
+            if not any(form in self._first_words for form in _singulars(word)):
                 continue
             for words, synonym, term in self._entries:
                 end = self._match_at(text, tokens, index, words)
@@ -80,7 +80,7 @@ class DeniedMatcher:
         for offset, expected in enumerate(words):
             start, end, actual = tokens[index + offset]
             last = offset == count - 1
-            if actual != expected and not (last and _singular(actual) == expected):
+            if actual != expected and not (last and expected in _singulars(actual)):
                 return None
             if not last and not _JOINER.match(text[end : tokens[index + offset + 1][0]]):
                 return None
@@ -92,8 +92,16 @@ class DeniedMatcher:
         return end
 
 
-def _singular(word: str) -> str:
-    return word[:-1] if word.endswith("s") and len(word) > 3 else word
+def _singulars(word: str) -> tuple[str, ...]:
+    """Candidate singular forms of a word (entries -> entry, statuses -> status, forms -> form)."""
+    out = [word]
+    if word.endswith("ies") and len(word) > 4:
+        out.append(word[:-3] + "y")
+    if word.endswith(("ses", "xes", "zes", "ches", "shes")) and len(word) > 4:
+        out.append(word[:-2])
+    if word.endswith("s") and len(word) > 3:
+        out.append(word[:-1])
+    return tuple(out)
 
 
 def _hyphenated(text: str, start: int, end: int) -> bool:

@@ -82,6 +82,11 @@ def _not_recorded(
     another id, where its `pass` would stand next to the `fail` the run recorded.
     """
     inside = path.parent == cfg.evidence_dir
+    if inside and path.is_symlink():
+        return (
+            f"is a symlink under {cfg.rel(cfg.evidence_dir)}/: only a test run writes "
+            "Evidence, and it never writes a symlink"
+        )
     if cls != "Evidence":
         if inside:
             return f"is in {cfg.rel(cfg.evidence_dir)}/, which holds only what a test run recorded"
@@ -91,7 +96,11 @@ def _not_recorded(
             f"is Evidence outside {cfg.rel(cfg.evidence_dir)}/: only a test run writes "
             "Evidence, and only there"
         )
-    if rel in tracked:
+    try:
+        raw_rel = path.relative_to(cfg.root).as_posix()
+    except ValueError:
+        raw_rel = rel
+    if rel in tracked or raw_rel in tracked:
         return "is Evidence committed to git: a test run records it and nobody commits it"
     of_test = meta.get("of_test")
     expected = "EVD-" + of_test.split("-", 1)[-1] if isinstance(of_test, str) else None

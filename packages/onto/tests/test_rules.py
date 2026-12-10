@@ -218,6 +218,9 @@ def test_a_rule_nothing_implements_is_unbound(repo, capsys):
     [
         "def is_over(refusal):\n    return refusal.refusal_rule == RefusalRule.OVER_LIMIT\n",
         "def is_over(rule):\n    return rule in (RefusalRule.OVER_LIMIT, None)\n",
+        "def is_over(rule):\n    return rule == RefusalRule.OVER_LIMIT.value\n",
+        "def is_over(rule):\n    return rule in frozenset({RefusalRule.OVER_LIMIT})\n",
+        "def is_over(rule):\n    return rule in {RefusalRule.OVER_LIMIT: 1}\n",
         "def is_over(rule):\n    match rule:\n        case RefusalRule.OVER_LIMIT:\n"
         "            return True\n",
         "LIMITS = {RefusalRule.OVER_LIMIT: 100}\n",  # a table at module level, not a function
@@ -235,12 +238,41 @@ def test_reading_a_rule_is_not_producing_it(repo, capsys, reading):
         "def refuse(order, *, rule=RefusalRule.OVER_LIMIT):\n    return rule\n",
         "def refuse(order) -> Literal[RefusalRule.OVER_LIMIT]:\n    return order.rule\n",
         "def refuse(rule: Literal[RefusalRule.OVER_LIMIT]):\n    return rule\n",
+        "@tag(RefusalRule.OVER_LIMIT)\ndef refuse(order):\n    return None\n",
     ],
-    ids=["default", "keyword-default", "return-annotation", "argument-annotation"],
+    ids=["default", "keyword-default", "return-annotation", "argument-annotation", "decorator"],
 )
 def test_naming_a_rule_in_a_signature_is_not_producing_it(repo, capsys, naming):
     shop(repo, checks=CHECKS.replace("RefusalRule.OVER_LIMIT", "None") + "\n\n" + naming)
     assert problems(capsys) == (1, [("error", "unbound-rule", "RefusalRule.OVER_LIMIT")])
+
+
+def test_a_local_assignment_in_one_function_does_not_shadow_another_functions_alias(repo, capsys):
+    code = (
+        "from ..generated import Refusal, RefusalRule as Rule\n\n\n"
+        "def other(obj):\n"
+        "    Rule = obj.something\n"
+        "    return Rule\n\n\n"
+        "def check(lines, limit):\n"
+        "    if not lines:\n"
+        "        return Refusal(refusal_rule=Rule.EMPTY_ORDER)\n"
+        "    if sum(lines) > limit:\n"
+        "        return Refusal(refusal_rule=Rule.OVER_LIMIT)\n"
+        "    return None\n"
+    )
+    shop(repo, checks=code)
+    assert problems(capsys) == (0, [])
+
+
+def test_a_requirement_with_one_passing_and_one_failing_test_does_not_prove_a_rule(repo, capsys):
+    shop(repo)
+    repo.item("TST-0002", bounded_context="shop", verifies=["REQ-0001"])
+    repo.item("EVD-0002", of_test="TST-0002", result="fail")
+    code, answer = rules(capsys)
+    assert code == 1
+    assert {(p["rule"], p["subject"]) for p in answer["problems"]} == {
+        ("unproven-rule", term) for term in EVERY_TERM
+    }
 
 
 def test_a_computed_slot_is_bound_only_where_a_generated_class_is_given_it(repo, capsys):
@@ -488,6 +520,31 @@ def test_the_stop_gate_blocks_on_a_bound_file_left_unparsable(repo, monkeypatch,
     assert f"{ORDERS}: error[gate:GeneratedMatchesSource]" in said and "parsed" in said
 
 
+def test_the_stop_gate_catches_bindings_drift_when_only_python_code_changed(
+    repo, monkeypatch, capsys
+):
+    shop(repo)
+    generate(repo)
+    git = ["git", "-C", str(repo.root), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    for command in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "base"]):
+        subprocess.run([*git, "-c", "commit.gpgsign=false", *command], check=True)
+
+    # Renaming a producing function drifts the bindings manifest without touching the schema.
+    repo.write(TILL, PLACE.replace("def place", "def take"))
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"hook_event_name": "Stop"}'))
+    code = main(["trace", "--gate", "stop", "--scope", "branch"])
+    said = capsys.readouterr().err
+    assert code == BLOCK and f"{MANIFEST}: error[gate:GeneratedMatchesSource]" in said
+
+    # Leaving a bound file unparsable is caught too, without touching the manifest.
+    repo.write(TILL, PLACE)
+    repo.write(ORDERS, CHECKS + "def broken(:\n")
+    monkeypatch.setattr("sys.stdin", io.StringIO('{"hook_event_name": "Stop"}'))
+    code = main(["trace", "--gate", "stop", "--scope", "branch"])
+    said = capsys.readouterr().err
+    assert code == BLOCK and f"{ORDERS}: error[gate:GeneratedMatchesSource]" in said
+
+
 def test_the_manifest_goes_when_the_last_binding_does(repo):
     shop(repo)
     generate(repo)
@@ -638,3 +695,51 @@ def test_a_scratch_copy_can_be_made_of_a_glossary_that_binds_no_rule(tmp_path, m
     again = scratch_repo(tmp_path / "again", plain.root)
     monkeypatch.setenv("ONTO_ROOT", str(again.root))
     assert main(["rules"]) == 0
+
+
+def test_rule_scan_respects_python_lexical_scoping_and_compound_comparisons(repo):
+    from onto import rules as rules_mod
+
+    shop(repo)
+    cases = {
+        "class_attr_does_not_shadow_method": (
+            "from ..generated import Refusal, RefusalRule as Rule\n"
+            "class C:\n"
+            "    Rule = other\n"
+            "    def m(self): return Refusal(refusal_rule=Rule.OVER_LIMIT)\n",
+            (f"{ORDERS}::C.m",),
+        ),
+        "param_shadows_alias": (
+            "from ..generated import RefusalRule as Rule\n"
+            "def fake(Rule): return Rule.OVER_LIMIT\n",
+            (),
+        ),
+        "call_assign_shadows_alias": (
+            "from ..generated import RefusalRule as Rule\n"
+            "def fake():\n"
+            "    Rule = make_obj()\n"
+            "    return Rule.OVER_LIMIT\n",
+            (),
+        ),
+        "local_unaliased_import": (
+            "from other import Dummy as RefusalRule\n"
+            "def real():\n"
+            "    from ..generated import RefusalRule\n"
+            "    return RefusalRule.OVER_LIMIT\n",
+            (f"{ORDERS}::real",),
+        ),
+        "ifexp_and_binop_comparisons": (
+            "from ..generated import RefusalRule\n"
+            "def cmp(x, c):\n"
+            "    a = x == (RefusalRule.OVER_LIMIT if c else None)\n"
+            "    b = x in ({RefusalRule.OVER_LIMIT} | {None})\n"
+            "    return a or b\n",
+            (),
+        ),
+    }
+    for name, (code, expected) in cases.items():
+        repo.write(ORDERS, code)
+        ws = repo.ws()
+        bindings, _ = rules_mod.scan(ws.cfg, ws.cfg.contexts["shop"], ws.glossaries["shop"])
+        over = next(b for b in bindings if b.term == "RefusalRule.OVER_LIMIT")
+        assert over.functions == expected, name

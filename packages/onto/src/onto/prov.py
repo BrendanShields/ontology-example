@@ -37,7 +37,7 @@ from .config import Config
 from .graph import PROV as PROV_NS
 from .graph import WorkGraph
 from .schema import TERM_CLASS
-from .slicing import decisions_in_force
+from .slicing import decisions_affecting, decisions_in_force
 from .workspace import WorkItem, Workspace
 
 PROV = Namespace(PROV_NS)
@@ -125,8 +125,20 @@ def change_closure(ws: Workspace, change: WorkItem) -> list[WorkItem]:
     def terms(item: WorkItem) -> set[str]:
         return {t.name for n in item.values("uses_terms") if glossary and (t := glossary.get(n))}
 
-    used = set().union(*(terms(r) for r in requirements)) if requirements else set()
+    used = {
+        name
+        for r in requirements
+        for n in r.values("uses_terms")
+        if glossary and (t := glossary.get(n))
+        for name in ((t.name, t.parent) if t.kind == "value" and t.parent else (t.name,))
+    }
     decisions = [d for d in decisions_in_force(ws, change.context) if terms(d) & used]
+    test_files = {p.split("::", 1)[0] for t in tests for p in t.values("path")}
+    if test_files:
+        for decision_id in decisions_affecting(ws, test_files):
+            decision = ws.by_id[decision_id]
+            if decision not in decisions:
+                decisions.append(decision)
     return [
         change,
         *tasks,

@@ -35,7 +35,7 @@ INDEX = "verify.json"
 PASSED, FAILED, ERRORED = "passed", "failed", "error"
 RESULTS = ("pass", "fail")
 SEVERITIES = ("error", "warning")
-VERDICTS = ("untested", "failing", "no evidence", "verified")
+VERDICTS = ("untested", "failing", "no evidence", "verified", "superseded")
 RULE_NAME = re.compile(r"[A-Za-z][\w:.-]*")
 
 
@@ -46,12 +46,24 @@ def run(scope: str, out_dir: Path | None = None) -> int:
             f"--out {out_dir} is a file: name the folder the index and the bundles go in"
         )
     try:
-        cfg = Workspace.at().cfg
+        ws = Workspace.at()
+        cfg = ws.cfg
         sources = _sources(cfg)
     except Exception as exc:
         _retract(scope, out_dir, exc)
         raise
+    explicit_out = out_dir is not None
     out_dir = (out_dir or cfg.prov_dir).resolve()
+    from . import guard
+
+    target_index = (out_dir / INDEX).resolve()
+    decision, reason = guard.decide(ws, str(target_index))
+    if decision != guard.ALLOW or reason:
+        prefix = "--out " if explicit_out else ""
+        raise ValueError(
+            f"{prefix}{cfg.rel(target_index)} is a file the guard protects, and "
+            "onto verify does not write over it: name another folder"
+        )
     index: dict = {
         "schema_version": 1,
         "ok": False,
@@ -94,15 +106,27 @@ def run(scope: str, out_dir: Path | None = None) -> int:
 
 def _retract(scope: str, out_dir: Path | None, exc: Exception) -> None:
     """Without a configuration no gate ran: an index from an earlier run must not go on
-    saying that they hold. With no `--out`, only an index that is already there is rewritten,
-    because where a new one belongs is one of the things that could not be read."""
+    saying that they hold. Only an existing regular index file (never a symlink or a new
+    file) is rewritten, because where a new one belongs and which paths are guarded could
+    not be read."""
     if out_dir is None:
         try:
             out_dir = find_root() / DEFAULT_PROV
         except ConfigError:
             return
-        if not (out_dir / INDEX).is_file():
-            return
+    target = out_dir / INDEX
+    if out_dir.is_symlink() or target.is_symlink() or not target.is_file():
+        return
+    try:
+        prior = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not (
+        isinstance(prior, dict)
+        and prior.get("schema_version") == 1
+        and isinstance(prior.get("gates"), list)
+    ):
+        return
     index = {
         "schema_version": 1,
         "ok": False,
@@ -111,8 +135,7 @@ def _retract(scope: str, out_dir: Path | None, exc: Exception) -> None:
         "gates": [],
         "varies_per_run": {"started_at": _now()},
     }
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / INDEX).write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
 
 
 def _run_gates(cfg: Config, scope: str, out_dir: Path, index: dict) -> None:
@@ -210,9 +233,19 @@ def _run_gates(cfg: Config, scope: str, out_dir: Path, index: dict) -> None:
         index["provenance_bundles"] = bundles
         return code, {"bundles": len(bundles)}
 
+    def check_settings() -> tuple[int, dict]:
+        from . import denyrules, gateconfig
+
+        problems = denyrules.missing(cfg) + gateconfig.hooks_missing(cfg)
+        return (1 if problems else 0), _violation_counts([p.to_dict() for p in problems])
+
     gate("gen --check", gen_check)
     for name in ("validate", "check-terms"):
         gate(name, violations_of([name, "--format", "json"]))
+    from . import denyrules
+
+    if (cfg.root / denyrules.SETTINGS).is_file() or (cfg.root / ".claude").is_dir():
+        gate("guard --check-settings", check_settings)
     gate("evidence collect", collect, "--scope", scope)
     gate("trace", trace, "--scope", scope)
     # `onto rules` has no scope: a bound rule holds for the whole context or not at all.

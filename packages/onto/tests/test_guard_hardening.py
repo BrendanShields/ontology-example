@@ -270,6 +270,33 @@ def test_an_edit_the_guard_cannot_read_is_put_to_a_person(repo, monkeypatch, cap
     assert decide(repo, repo.root / "README.md", edits=["x"]) == guard.ALLOW
     assert decide(repo, repo.root / GENERATED, edits=["x"]) == guard.DENY
 
+    # NotebookEdit and other unrecognized write payloads on work/ also ask instead of allowing.
+    notebook = {"notebook_path": str(request), "new_source": "status: in_progress"}
+    assert guard.decide(repo.ws(), str(request), notebook)[0] == guard.ASK
+
+
+def test_an_open_request_only_opens_its_own_context_and_shared_sources(repo):
+    repo.item("OCR-0001", status="in_progress", bounded_context="billing")
+    assert decide(repo, repo.root / GLOSSARY) == guard.DENY
+    assert "--context call-qa" in guard.decide(repo.ws(), str(repo.root / GLOSSARY))[1]
+    assert decide(repo, repo.root / "ontology/workflow.yaml") == guard.ASK
+
+    repo.item("OCR-0002", status="in_progress", bounded_context="call-qa")
+    assert decide(repo, repo.root / GLOSSARY) == guard.ASK
+
+
+@pytest.mark.parametrize("target", ["work/evidence", "ontology/domains"])
+def test_prov_emit_and_verify_refuse_guarded_out_directories(repo, capsys, target):
+    repo.item("REQ-0001", status="done")
+    repo.item("TASK-0001", status="done")
+    repo.item("CHG-0001", status="done")
+    dest = repo.root / target
+
+    assert main(["prov", "emit", "--out", str(dest)]) == 1
+    assert "--out" in capsys.readouterr().err
+    assert main(["verify", "--out", str(dest)]) == 1
+    assert "--out" in capsys.readouterr().err
+
 
 @pytest.mark.parametrize(
     "target",
@@ -365,3 +392,53 @@ def test_settings_that_lack_a_derived_rule_fail_the_check(repo, capsys):
     assert main(check) == 1
     out = capsys.readouterr().out
     assert "Edit(/ontology/shapes/workflow.shacl.ttl)" in out and "onto guard --deny-rules" in out
+
+
+def test_guard_blocks_evidence_path_symlinks_context_retarget_and_empty_file_path(
+    repo, monkeypatch, capsys
+):
+    from onto import hooks
+
+    # Creating a regular file at work/evidence itself is denied.
+    assert decide(repo, repo.root / "work/evidence") == guard.DENY
+    assert main(["build", "--out", str(repo.root / "work/evidence")]) == 1
+    assert not (repo.root / "work/evidence").exists()
+
+    # Symlink to work/EVD-*.md is denied even though the symlink name is unrelated.
+    sym = repo.root / "innocent.md"
+    sym.symlink_to(repo.root / "work/EVD-9999.md")
+    assert decide(repo, sym) == guard.DENY
+
+    # Empty file_path falls through to notebook_path in hooks.edited_file().
+    event = {
+        "tool_input": {
+            "file_path": "",
+            "notebook_path": str(repo.root / "ontology/workflow.yaml"),
+            "new_source": "x",
+        }
+    }
+    assert hooks.edited_file(event) == str(repo.root / "ontology/workflow.yaml")
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(event)))
+    assert main(["guard"]) == 2
+
+    # Retargeting bounded_context on an in_progress OCR asks a person.
+    ocr = repo.item("OCR-0001", status="in_progress", bounded_context="billing")
+    assert (
+        decide(
+            repo,
+            ocr,
+            old_string="bounded_context: billing",
+            new_string="bounded_context: call-qa",
+        )
+        == guard.ASK
+    )
+
+    # Default `onto prov emit` (without --out) refuses symlinked protected targets.
+    repo.item("REQ-0001", status="done")
+    repo.item("TASK-0001", status="done")
+    repo.item("CHG-0001", status="done")
+    (repo.root / "prov").mkdir(exist_ok=True)
+    before_toml = (repo.root / "onto.toml").read_text(encoding="utf-8")
+    (repo.root / "prov/CHG-0001.ttl").symlink_to(repo.root / "onto.toml")
+    assert main(["prov", "emit"]) == 1
+    assert (repo.root / "onto.toml").read_text(encoding="utf-8") == before_toml

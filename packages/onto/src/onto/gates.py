@@ -358,16 +358,15 @@ def branch_scope(ws: Workspace, *, or_uncommitted: bool = False) -> set[str] | N
     if changed is None:
         return None
     ids: set[str] = set()
-    work_prefix = ws.cfg.rel(ws.cfg.work_dir) + "/"
+    by_rel = {item.rel: item.id for item in ws.items}
     tests_by_file: dict[str, list[str]] = {}
     for test in ws.of_class("Test"):
         for path in test.values("path"):
             tests_by_file.setdefault(path.split("::", 1)[0], []).append(test.id)
 
     for rel in changed:
-        stem = rel.rsplit("/", 1)[-1].removesuffix(".md")
-        if rel.startswith(work_prefix) and stem in ws.by_id:
-            ids.add(stem)
+        if rel in by_rel:
+            ids.add(by_rel[rel])
         ids.update(tests_by_file.get(rel, ()))
         context = ws.cfg.context_of(rel)
         if context is not None:

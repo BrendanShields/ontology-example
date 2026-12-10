@@ -7,9 +7,10 @@ values that would have been accepted, so it can correct itself and try again.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
-from . import frontmatter
+from . import frontmatter, paths
 from .guard import APPROVED
 from .report import ERROR, Violation, errors
 from .workitems import validate_item
@@ -19,9 +20,19 @@ DERIVED = {"Evidence": "evidence is recorded by a test run: `onto evidence colle
 
 
 def next_id(ws: Workspace, cls: str) -> str:
-    """The next free id of a class: one past the highest in use."""
+    """The next free id of a class: one past the highest in use, on disk or loaded."""
     prefix = ws.schema.id_prefix(cls)
+    pattern = ws.schema.record_classes[cls]
     used = [int(item.id.rsplit("-", 1)[1]) for item in ws.items if item.cls == cls]
+    if ws.cfg.work_dir.is_dir():
+        flags = re.IGNORECASE if paths.ignores_case(ws.cfg.root) else 0
+        for path in ws.cfg.work_dir.iterdir():
+            if path.suffix.lower() != ".md" if flags else path.suffix != ".md":
+                continue
+            if re.search(pattern.pattern, path.stem, flags):
+                tail = path.stem.rsplit("-", 1)[-1]
+                if tail.isdigit():
+                    used.append(int(tail))
     return f"{prefix}-{max(used, default=0) + 1:04d}"
 
 
@@ -81,7 +92,12 @@ def draft(
 
     path = ws.cfg.work_dir / f"{meta['id']}.md"
     text = frontmatter.render(meta, body)
-    item = WorkItem(path, ws.cfg.rel(path), meta, body, text, cls)
+    rel = ws.cfg.rel(path)
+    try:
+        frontmatter.split(text)
+    except frontmatter.FrontmatterError as exc:
+        return None, [Violation("frontmatter", ERROR, str(exc), file=rel, line=1)]
+    item = WorkItem(path, rel, meta, body, text, cls)
     problems = validate_item(ws, item)
     if errors(problems):
         return None, problems
@@ -96,6 +112,18 @@ def create(
     if item is None:
         return None, problems
     item.path.parent.mkdir(parents=True, exist_ok=True)
-    item.path.write_text(item.text, encoding="utf-8")
+    try:
+        with item.path.open("x", encoding="utf-8") as handle:
+            handle.write(item.text)
+    except FileExistsError:
+        return None, [
+            Violation(
+                "file-exists",
+                ERROR,
+                f"{item.rel} already exists and `onto new` never overwrites an existing file",
+                file=item.rel,
+                subject=item.id,
+            )
+        ]
     ws.reload()
     return item.path, problems

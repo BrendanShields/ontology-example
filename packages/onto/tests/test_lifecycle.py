@@ -154,6 +154,10 @@ def test_a_superseded_requirement_names_its_successor(repo):
     verified(repo, "REQ-0003", status="done", replaces="REQ-0002")
     assert gate(repo) == {}
 
+    # A multi-hop chain still flags an unmarked ancestor even once its successor is superseded.
+    verified(repo, "REQ-0001", status="done")
+    assert gate(repo) == {"REQ-0001": [REPLACED]}
+
 
 # --- gate: a closed Incident is fixed ----------------------------------------------
 

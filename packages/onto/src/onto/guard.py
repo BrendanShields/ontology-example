@@ -49,7 +49,8 @@ def decide(ws: Workspace, path: str, tool_input: dict | None = None) -> tuple[st
                 "(through an OntologyChangeRequest) and run `onto gen`."
             )
 
-    if key.startswith(paths.fold(cfg, cfg.rel(cfg.evidence_dir)) + "/"):
+    evidence_key = paths.fold(cfg, cfg.rel(cfg.evidence_dir))
+    if key == evidence_key or key.startswith(evidence_key + "/"):
         return DENY, (
             f"{rel} is evidence, which only a test run may write: "
             "run `onto evidence collect` or `pytest --onto-evidence`."
@@ -85,13 +86,19 @@ def decide(ws: Workspace, path: str, tool_input: dict | None = None) -> tuple[st
     if not matches(key, fold(cfg.protected)):
         return ALLOW, ""
 
+    context_of = {paths.fold(cfg, cfg.rel(ctx.schema)): ctx.name for ctx in cfg.contexts.values()}
+    context = context_of.get(key)
     open_requests = sorted(
-        item.id for item in ws.of_class("OntologyChangeRequest") if item.status == "in_progress"
+        item.id
+        for item in ws.of_class("OntologyChangeRequest")
+        if item.status == "in_progress" and (context is None or item.context == context)
     )
     if not open_requests:
+        whose = f" for the {context} context" if context else ""
         return DENY, (
             f"{rel} is an ontology source and changes only through an OntologyChangeRequest. "
-            "None is in progress. Raise one with `onto ocr new --context <context> --term <Term> "
+            f"None is in progress{whose}. Raise one with "
+            f"`onto ocr new --context {context or '<context>'} --term <Term> "
             '--justification "..."`, and have a person set its status to in_progress. '
             "The ontology-change skill has the steps."
         )
@@ -108,9 +115,14 @@ def _is_evidence(ws: Workspace, path: str, tool_input: dict | None) -> bool:
     """Whether the file is named as Evidence is, or the edit leaves it with the id of one."""
     target = ws.cfg.root / path
     names = [target.name.split(".", 1)[0]]
+    try:
+        resolved = target.resolve()
+        names.append(resolved.name.split(".", 1)[0])
+    except OSError:
+        resolved = target
     if tool_input and hooks.readable(tool_input):
         try:
-            current = target.read_text(encoding="utf-8")
+            current = resolved.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             current = None
         names.append(_frontmatter(hooks.text_after(tool_input, current)).get("id"))
@@ -119,8 +131,9 @@ def _is_evidence(ws: Workspace, path: str, tool_input: dict | None) -> bool:
     )
 
 
-def _approval(ws: Workspace, path: str, tool_input: dict) -> tuple[str, str] | None:
-    """(request id, status) if the edit leaves an approved OntologyChangeRequest that was not there.
+def _approval(ws: Workspace, path: str, tool_input: dict) -> tuple[str, str, str] | None:
+    """(request id, status, bounded_context) if the edit leaves an approved OntologyChangeRequest
+    that was not there, or retargets one to another bounded context.
 
     The file is compared as a whole, before and after. An approval spread over
     edits that each change one thing (the id away, the status, the id back)
@@ -135,8 +148,8 @@ def _approval(ws: Workspace, path: str, tool_input: dict) -> tuple[str, str] | N
     return after if after != _approved_request(ws, current) else None
 
 
-def _approved_request(ws: Workspace, text: str | None) -> tuple[str, str] | None:
-    """(id, status) if the text is an OntologyChangeRequest in an approved status."""
+def _approved_request(ws: Workspace, text: str | None) -> tuple[str, str, str] | None:
+    """(id, status, bounded_context) for an OntologyChangeRequest in an approved status."""
     meta = _frontmatter(text)
     identifier, status = meta.get("id"), str(meta.get("status", ""))
     # Loading the schema is the slow part, so it comes after everything that can say no.
@@ -144,7 +157,7 @@ def _approved_request(ws: Workspace, text: str | None) -> tuple[str, str] | None
         return None
     if ws.schema.class_for_id(identifier) != "OntologyChangeRequest":
         return None
-    return identifier, status
+    return identifier, status, str(meta.get("bounded_context", ""))
 
 
 def _frontmatter(text: str | None) -> dict:
