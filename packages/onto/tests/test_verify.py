@@ -383,3 +383,55 @@ def test_an_out_that_is_a_file_is_refused_in_one_line(repo, capsys, tmp_path):
     said = capsys.readouterr().err
     assert "--out" in said and "taken" in said and "Traceback" not in said
     assert taken.read_text() == "a file, where a folder was asked for\n"
+
+
+def test_verify_records_superseded_verdict_and_checks_settings_when_present(repo):
+    from pathlib import Path
+
+    repo.item("REQ-0001", status="superseded")
+    repo.item("REQ-0002", status="done", replaces="REQ-0001")
+    repo.item("TASK-0001", status="done", implements=["REQ-0002"])
+    repo.item("TST-0001", verifies=["REQ-0002"])
+
+    code, index = verify(repo)
+    assert code == 0
+    rows = {row["id"]: row for row in index["trace"]["requirements"]}
+    assert rows["REQ-0001"]["verdict"] == "superseded"
+    assert rows["REQ-0002"]["verdict"] == "verified"
+
+    # When .claude/settings.json exists, verify runs guard --check-settings too.
+    here = Path(__file__).resolve().parents[3]
+    settings = json.loads((here / ".claude/settings.json").read_text())
+    settings["permissions"]["deny"] = []
+    repo.write(".claude/settings.json", json.dumps(settings))
+
+    code, index = verify(repo)
+    assert code == 1 and index["ok"] is False
+    assert gate(index, "guard --check-settings")["status"] == "failed"
+
+    # Deleting settings.json while .claude/ still exists must fail, not skip the gate.
+    (repo.root / ".claude/settings.json").unlink()
+    code, index = verify(repo)
+    assert code == 1 and index["ok"] is False
+    assert gate(index, "guard --check-settings")["status"] == "failed"
+
+
+def test_verify_never_writes_into_guarded_paths_or_over_symlinks(repo, tmp_path):
+    # Default prov/verify.json symlinked to a protected source must be refused.
+    (repo.root / "prov").mkdir(exist_ok=True)
+    workflow = repo.root / "ontology/workflow.yaml"
+    before_workflow = workflow.read_text(encoding="utf-8")
+    (repo.root / "prov/verify.json").symlink_to(workflow)
+    assert main(["verify"]) == 1
+    assert workflow.read_text(encoding="utf-8") == before_workflow
+
+    # With broken onto.toml, _retract() must neither create files in guarded folders nor follow symlinks.
+    (repo.root / "onto.toml").write_text("broken = [\n", encoding="utf-8")
+    assert main(["verify", "--out", str(repo.root / "work/evidence")]) == 1
+    assert not (repo.root / "work/evidence/verify.json").exists()
+
+    out = tmp_path / "sym_out"
+    out.mkdir()
+    (out / "verify.json").symlink_to(workflow)
+    assert main(["verify", "--out", str(out)]) == 1
+    assert workflow.read_text(encoding="utf-8") == before_workflow

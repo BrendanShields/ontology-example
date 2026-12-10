@@ -79,6 +79,16 @@ def test_a_branch_compared_with_itself_is_an_error(repo, ref):
                 **s,
                 "hooks": {
                     **s["hooks"],
+                    "PreToolUse": [{**s["hooks"]["PreToolUse"][0], "matcher": "Edit|Write"}],
+                },
+            },
+            ["PreToolUse"],
+        ),
+        (
+            lambda s: {
+                **s,
+                "hooks": {
+                    **s["hooks"],
                     "PreToolUse": [{**s["hooks"]["PreToolUse"][0], "matcher": "NotebookEdit"}],
                 },
             },
@@ -142,3 +152,93 @@ def test_a_path_that_was_never_checked_is_not_reported_clean(repo, capsys):
     assert main(["check-terms", str(repo.root / "nope.py")]) == 1
     said = capsys.readouterr()
     assert "0 error(s)" not in said.out and "work/REQ-0009.md is not a work item" in said.err
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "section_key"),
+    [
+        (
+            'gates = ["ontology/shapes/gates.shacl.ttl"]',
+            'gates = "ontology/shapes/gates.shacl.ttl"',
+            "[workflow] gates",
+        ),
+        (
+            'protected = [\n    "ontology/workflow.yaml",\n    "ontology/domains/**",',
+            'protected = "ontology/workflow.yaml" #',
+            "[guard] protected",
+        ),
+        (
+            'gate_files = [".github/CODEOWNERS", ".github/workflows/**"]',
+            'gate_files = ".github/CODEOWNERS"',
+            "[guard] gate_files",
+        ),
+    ],
+)
+def test_a_bare_string_for_a_top_level_glob_list_is_a_config_error(
+    repo, capsys, old, new, section_key
+):
+    path = repo.root / "onto.toml"
+    text = path.read_text(encoding="utf-8")
+    if section_key == "[guard] protected":
+        text = text.replace(
+            'protected = [\n    "ontology/workflow.yaml",\n    "ontology/domains/**",',
+            'protected = "ontology/workflow.yaml"',
+        ).replace('\n    "ontology/shapes/gates.shacl.ttl",\n]', "")
+    else:
+        assert old in text
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8")
+
+    assert main(["validate"]) == 1
+    said = capsys.readouterr().err
+    assert section_key in said and "a list of globs" in said
+
+
+def test_commented_hooks_bad_deny_shapes_and_lowercase_head_are_rejected(repo, capsys):
+    from pathlib import Path
+
+    from onto import denyrules, gateconfig, paths
+
+    here = Path(__file__).resolve().parents[3]
+    base_settings = json.loads((here / ".claude/settings.json").read_text(encoding="utf-8"))
+
+    # Commented-out hooks must not satisfy hook registration.
+    commented = {
+        **base_settings,
+        "hooks": {
+            "PreToolUse": [
+                {
+                    "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                    "hooks": [{"type": "command", "command": "true # onto guard"}],
+                }
+            ],
+            "PostToolUse": [
+                {
+                    "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+                    "hooks": [
+                        {
+                            "type": "command",
+                            "command": "true # onto check-terms --changed-from-stdin",
+                        }
+                    ],
+                }
+            ],
+            "Stop": [{"hooks": [{"type": "command", "command": "true # onto trace --gate stop"}]}],
+        },
+    }
+    repo.write(".claude/settings.json", json.dumps(commented))
+    assert len(gateconfig.hooks_missing(repo.ws().cfg)) == 3
+
+    # Non-list permissions.deny (string or null) fails cleanly with missing rules, never crashes.
+    for bad_deny in (None, " ".join(denyrules.rules(repo.ws().cfg))):
+        repo.write(
+            ".claude/settings.json",
+            json.dumps({**base_settings, "permissions": {"deny": bad_deny}}),
+        )
+        assert main(["guard", "--check-settings"]) == 1
+        capsys.readouterr()
+
+    if paths.ignores_case(repo.ws().cfg.root):
+        toml = repo.root / "onto.toml"
+        toml.write_text(toml.read_text().replace('"origin/main"', '"head"'), encoding="utf-8")
+        assert any(p.rule == gateconfig.RULE for p in gateconfig.problems(repo.ws().cfg))

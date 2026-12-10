@@ -151,3 +151,83 @@ def test_bedrock_model_ids_carry_the_provider_prefix():
     assert Settings(
         platform="bedrock", fallback_model="anthropic.claude-opus-5"
     ).middleware_fallback
+    assert (
+        Settings(platform="bedrock", fallback_model="claude-sonnet-4-6").fallback_model_id
+        == "anthropic.claude-sonnet-4-6"
+    )
+    assert (
+        Settings(
+            platform="bedrock", fallback_model="anthropic.claude-sonnet-4-6"
+        ).fallback_model_id
+        == "anthropic.claude-sonnet-4-6"
+    )
+
+
+def test_max_turns_platform_and_effort_are_validated(monkeypatch, capsys):
+    from pathlib import Path
+
+    from call_qa_agent import cli, tools
+
+    with pytest.raises(ValueError, match="not be negative"):
+        Settings(max_turns=-1)
+    with pytest.raises(ValueError, match="unknown platform"):
+        Settings(platform="bogus")
+    with pytest.raises(ValueError, match="unknown effort"):
+        Settings(effort="extreme")
+    monkeypatch.setenv("CALL_QA_MAX_TURNS", "0")
+    with pytest.raises(ValueError, match="at least 1"):
+        Settings.from_env()
+    monkeypatch.setenv("CALL_QA_MAX_TURNS", "not-a-number")
+    with pytest.raises(ValueError, match="CALL_QA_MAX_TURNS"):
+        Settings.from_env()
+
+    monkeypatch.delenv("CALL_QA_MAX_TURNS")
+    monkeypatch.setenv("CALL_QA_PLATFORM", "bogus")
+    data = Path(__file__).resolve().parents[1] / "data"
+    code = cli.main(
+        [
+            "evaluate",
+            str(data / "calls/CALL-0001.yaml"),
+            "--scorecard",
+            str(data / "scorecards/retail-banking-v1.yaml"),
+        ]
+    )
+    err = capsys.readouterr().err
+    assert code == 2 and "unknown platform" in err and "failed with ValueError" not in err
+
+    defs = {"E": {"type": "string", "enum": ["A", "B"]}}
+    assert tools._strict_property(
+        {"anyOf": [{"$ref": "#/$defs/E"}, {"type": "null"}], "description": "opt"}, defs
+    ) == {
+        "anyOf": [{"type": "string", "enum": ["A", "B"]}, {"type": "null"}],
+        "description": "opt",
+    }
+    assert tools._strict_property(
+        {"type": ["array", "null"], "items": {"$ref": "#/$defs/E"}, "description": "arr"}, defs
+    ) == {
+        "type": "array",
+        "items": {"type": "string", "enum": ["A", "B"]},
+        "description": "arr",
+    }
+
+    # Explicit CLI overrides take precedence over invalid CALL_QA_* environment values.
+    monkeypatch.setenv("CALL_QA_MAX_TURNS", "0")
+    monkeypatch.setenv("CALL_QA_PLATFORM", "bogus")
+    monkeypatch.setenv("CALL_QA_EFFORT", "extreme")
+    overridden = Settings.from_env(max_turns=3, platform="anthropic", effort="high")
+    assert (overridden.max_turns, overridden.platform, overridden.effort) == (3, "anthropic", "high")
+
+    # Nested nullable refs do not double-wrap "null", and nullable enums emit anyOf so null validates.
+    import jsonschema
+
+    nested = tools._strict_property(
+        {"anyOf": [{"$ref": "#/$defs/S"}, {"type": "null"}]},
+        {"S": {"type": ["string", "null"]}},
+    )
+    assert nested == {"type": ["string", "null"]}
+    jsonschema.Draft202012Validator.check_schema(nested)
+
+    nullable_enum = tools._strict_property({"type": ["string", "null"], "enum": ["A", "B"]}, {})
+    assert nullable_enum == {"anyOf": [{"type": "string", "enum": ["A", "B"]}, {"type": "null"}]}
+    jsonschema.validate(None, nullable_enum)
+    jsonschema.validate("A", nullable_enum)

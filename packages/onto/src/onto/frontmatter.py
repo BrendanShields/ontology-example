@@ -48,10 +48,10 @@ _Dumper.add_representer(list, _represent_list)
 def split(text: str) -> tuple[dict, str]:
     """Return (frontmatter, body). Raises FrontmatterError if there is no frontmatter."""
     lines = text.splitlines()
-    if not lines or lines[0].strip() != DELIMITER:
+    if not lines or lines[0].rstrip() != DELIMITER:
         raise FrontmatterError("file does not start with a '---' frontmatter block")
     for index in range(1, len(lines)):
-        if lines[index].strip() == DELIMITER:
+        if lines[index].rstrip() == DELIMITER:
             break
     else:
         raise FrontmatterError("frontmatter block is not closed with '---'")

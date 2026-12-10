@@ -474,10 +474,6 @@ outside one. CI and the CODEOWNERS review are the controls.
   `breaks` a Requirement which was never set back from `done` passes
   `gate:ClosedIncidentIsFixed` at once. The Incident playbook asks for the
   Requirement to be reopened, and nothing checks that it was.
-- **A replaced Requirement is marked only by a done successor.** One replaced
-  through a chain that ends in a done Requirement can still read `done`.
-  `onto slice` leaves it out of the established Requirements. `onto view`
-  shows the status it has.
 - **Nothing is retired from the record.** `onto validate` holds every work
   item to the glossary and to `onto.toml`, so a term that a work item lists, or
   a bounded context that has work items, cannot be removed yet.

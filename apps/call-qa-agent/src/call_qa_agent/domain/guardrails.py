@@ -47,6 +47,17 @@ def check_finding(
     spoken = {utterance.sequence for utterance in call.utterances}
     unknown = sorted(set(cited) - spoken)
     if unknown:
+        ordered = sorted(spoken)
+        if ordered:
+            contiguous = ordered == list(range(ordered[0], ordered[-1] + 1))
+            available = (
+                f"{ordered[0]} to {ordered[-1]}"
+                if len(ordered) > 1 and contiguous
+                else ", ".join(str(number) for number in ordered)
+            )
+            summary = f"Its Utterances are numbered {available}."
+        else:
+            summary = "It has no Utterances."
         rejections.append(
             Rejection(
                 rejection_rule=RejectionRule.UNKNOWN_UTTERANCE,
@@ -54,7 +65,7 @@ def check_finding(
                 detail=(
                     f"Call {call.call_id} has no Utterance numbered "
                     f"{', '.join(str(number) for number in unknown)}. "
-                    f"Its Utterances are numbered {min(spoken)} to {max(spoken)}."
+                    f"{summary}"
                 ),
             )
         )

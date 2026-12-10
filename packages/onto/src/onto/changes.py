@@ -12,6 +12,9 @@ result instead: the difference between the branch and its base.
 
 from __future__ import annotations
 
+import subprocess
+
+from . import frontmatter, paths
 from .config import CONFIG_FILE, Config, matches
 from .failures import SourceUnreadable
 from .gates import base_commit, base_refs, changed_files, has_commits, layer_at_base
@@ -69,22 +72,46 @@ def base_is_known(cfg: Config) -> list[Violation]:
     ]
 
 
+def _done_at_base(cfg: Config, rel: str) -> bool:
+    """True when `rel` already existed at the base commit as a `done` OntologyChangeRequest."""
+    base = base_commit(cfg)
+    if base is None:
+        return False
+    done = subprocess.run(
+        ["git", "-C", str(cfg.root), "show", f"{base}:./{rel}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        return False
+    try:
+        meta, _ = frontmatter.split(done.stdout)
+    except frontmatter.FrontmatterError:
+        return False
+    return str(meta.get("status", "")) == "done"
+
+
 def ontology_change_is_requested(ws: Workspace, changed: set[str]) -> list[Violation]:
     """One violation per changed ontology source that no request on the branch covers."""
     cfg = ws.cfg
-    sources = sorted(rel for rel in changed if matches(rel, cfg.protected))
+    protected = tuple(paths.fold(cfg, pattern) for pattern in cfg.protected)
+    sources = sorted(rel for rel in changed if matches(paths.fold(cfg, rel), protected))
     if not sources:
         return []
+    folded_changed = {paths.fold(cfg, rel) for rel in changed}
     requested = {
         item.context
         for item in ws.of_class("OntologyChangeRequest")
-        if item.rel in changed and item.status in APPROVED
+        if paths.fold(cfg, item.rel) in folded_changed
+        and item.status in APPROVED
+        and not _done_at_base(cfg, item.rel)
     }
-    context_of = {cfg.rel(ctx.schema): ctx.name for ctx in cfg.contexts.values()}
+    context_of = {paths.fold(cfg, cfg.rel(ctx.schema)): ctx.name for ctx in cfg.contexts.values()}
     problems = []
     for rel in sources:
         # Anything that is not one context's glossary is shared by all of them.
-        context = context_of.get(rel)
+        context = context_of.get(paths.fold(cfg, rel))
         if context in requested or (context is None and requested):
             continue
         whose = f"for the {context} context" if context else "for any context"
@@ -126,7 +153,17 @@ def generated_matches_source(cfg: Config, changed: set[str]) -> list[Violation]:
     from . import gen
 
     generated = cfg.generated_files()
-    if not changed & (set(generated) | set(generated.values())):
+    triggers = {
+        paths.fold(cfg, p) for p in (*generated, *generated.values(), CONFIG_FILE)
+    }
+    bound_patterns = tuple(
+        paths.fold(cfg, pattern)
+        for ctx in cfg.contexts.values()
+        if ctx.bindings_json is not None
+        for pattern in (*ctx.domain_paths, *ctx.write_paths)
+    )
+    folded = {paths.fold(cfg, rel) for rel in changed}
+    if not (folded & triggers) and not any(matches(rel, bound_patterns) for rel in folded):
         return []
     try:
         results = gen.generate(cfg, check=True)

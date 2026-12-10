@@ -119,12 +119,20 @@ def _task(ws, task: WorkItem, rows, file_problems, gate_problems, term_problems,
     def terms_of(item: WorkItem) -> set[str]:
         return {t.name for n in item.values("uses_terms") if glossary and (t := glossary.get(n))}
 
-    used = set().union(*(terms_of(r) for r in requirements)) if requirements else set()
+    used = {
+        name
+        for r in requirements
+        for n in r.values("uses_terms")
+        if glossary and (t := glossary.get(n))
+        for name in ((t.name, t.parent) if t.kind == "value" and t.parent else (t.name,))
+    }
     decisions = [d.id for d in in_force if d.context == task.context and terms_of(d) & used]
 
     file_errors = [p for p in file_problems if p.blocking and p.subject in own]
     vocabulary_errors = term_problems.get(task.context, [])
-    gate_errors = [p for p in gate_problems if p.blocking and p.subject in own | tests]
+    gate_errors = [
+        p for p in gate_problems if p.blocking and p.subject in own | tests | set(changes)
+    ]
     # A superseded Requirement is no longer a claim, so nothing is left to verify on it.
     live = [r for r in requirements if r.status != "superseded"]
     trace_rows = [rows[r.id] for r in live if r.id in rows]
@@ -153,7 +161,13 @@ def _task(ws, task: WorkItem, rows, file_problems, gate_problems, term_problems,
         "design": (
             bool(decisions) or "design" in logged or task.status in SETTLED,
             False,
-            f"in force: {', '.join(decisions)}" if decisions else "no Decision on these terms yet",
+            f"in force: {', '.join(decisions)}"
+            if decisions
+            else "design decision logged"
+            if "design" in logged
+            else "task already settled"
+            if task.status in SETTLED
+            else "no Decision on these terms yet",
         ),
         "implement": (
             not vocabulary_errors and (not untested or "implement" in logged),

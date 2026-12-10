@@ -36,6 +36,7 @@ def glossary(ws):
         ("rubrics", "denied", "Scorecard"),
         ("Agent", "denied", "Representative"),
         ("evidence", "denied", "cited_utterances"),
+        ("log entries", "denied", "AuditRecord"),
     ],
 )
 def test_resolve(glossary, name, status, term):
@@ -94,6 +95,7 @@ def test_split_words():
         ("agent_id", ["agent"]),  # but an identifier part counts
         ("user-agent header", []),
         ("evaluation of the form", []),  # the words are not adjacent
+        ("log_entries = []", ["log_entries"]),
     ],
 )
 def test_denied_matcher(glossary, text, found):

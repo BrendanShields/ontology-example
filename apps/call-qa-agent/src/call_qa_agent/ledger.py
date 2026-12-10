@@ -42,6 +42,7 @@ import fcntl
 import hashlib
 import json
 import os
+import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -93,12 +94,17 @@ def digest(evaluation: Evaluation) -> str:
 
 
 def is_identifier(value: str) -> bool:
-    return bool(value) and not any(character.isspace() for character in value)
+    return bool(value) and all(
+        not character.isspace()
+        and character.isprintable()
+        and unicodedata.category(character)[0] != "C"
+        for character in value
+    )
 
 
 def _person(reviewer: str) -> bool:
     """Whether a Review can name this reviewer: an identifier, and not the system's own."""
-    return is_identifier(reviewer) and reviewer != SYSTEM
+    return is_identifier(reviewer) and reviewer.casefold() != SYSTEM.casefold()
 
 
 def _now() -> datetime:
@@ -114,10 +120,12 @@ class Ledger:
 
     def entries(self) -> dict[tuple[str, str], Entry]:
         """Every Evaluation on the ledger, by Call and Scorecard. Raises Corrupt or OSError."""
-        if not self.path.exists():
+        try:
+            with self.path.open(encoding="utf-8", newline="\n") as lines:
+                fcntl.flock(lines, fcntl.LOCK_SH)
+                return self._read(lines)
+        except FileNotFoundError:
             return {}
-        with self.path.open(encoding="utf-8") as lines:
-            return self._read(lines)
 
     def entry(self, call: str, scorecard: str) -> Entry | None:
         return self.entries().get((call, scorecard))
@@ -224,7 +232,7 @@ class Ledger:
                 raise
             yield {}, None
             return
-        with os.fdopen(descriptor, "a+", encoding="utf-8") as ledger:
+        with os.fdopen(descriptor, "a+", encoding="utf-8", newline="\n") as ledger:
             fcntl.flock(ledger, fcntl.LOCK_EX)  # let go of when the file is closed
             ledger.seek(0)
             yield self._read(ledger), ledger

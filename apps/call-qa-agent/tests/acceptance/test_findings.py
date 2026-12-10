@@ -56,6 +56,39 @@ def test_finding_citing_an_utterance_outside_the_call_is_rejected(session, call)
     assert session.findings == []
 
 
+def test_unknown_utterance_lists_exact_numbers_when_sequences_have_gaps(call, scorecard):
+    from call_qa_agent.session import EvaluationSession
+
+    gapped = call.model_copy(
+        update={
+            "utterances": [
+                call.utterances[0].model_copy(update={"sequence": 1}),
+                call.utterances[1].model_copy(update={"sequence": 3}),
+            ]
+        }
+    )
+    (rejection,) = EvaluationSession(gapped, scorecard).record_finding(
+        proposal("greeting", cited=[2])
+    )
+    assert rejection.rejection_rule == RejectionRule.UNKNOWN_UTTERANCE
+    assert "1, 3." in rejection.detail and "1 to 3" not in rejection.detail
+
+    single = call.model_copy(
+        update={"utterances": [call.utterances[0].model_copy(update={"sequence": 1})]}
+    )
+    (rejection,) = EvaluationSession(single, scorecard).record_finding(
+        proposal("greeting", cited=[2])
+    )
+    assert "numbered 1." in rejection.detail and "1 to 1" not in rejection.detail
+
+    empty = call.model_copy(update={"utterances": []})
+    (rejection,) = EvaluationSession(empty, scorecard).record_finding(
+        proposal("greeting", cited=[1])
+    )
+    assert rejection.rejection_rule == RejectionRule.UNKNOWN_UTTERANCE
+    assert "has no Utterances." in rejection.detail
+
+
 class TestJudgedFindingCitesAnUtterance:
     """REQ-0003: a Finding that is MET or NOT_MET cites at least one Utterance."""
 

@@ -169,10 +169,11 @@ def test_without_pytest_nothing_ran_and_old_evidence_does_not_stand_in(repo, mon
 
 
 def test_a_pytest_that_stopped_before_the_recorder_spoke_is_not_a_run(repo, monkeypatch):
-    done = subprocess.CompletedProcess([], 1, stdout="", stderr="No module named pytest")
-    monkeypatch.setattr(evidence.subprocess, "run", lambda *a, **k: done)
+    for code in (0, 1):
+        done = subprocess.CompletedProcess([], code, stdout="", stderr="recorder failed")
+        monkeypatch.setattr(evidence.subprocess, "run", lambda *a, _d=done, **k: _d)
 
-    assert not evidence.collect(repo.ws(), evidence.tests_for(repo.ws(), None)).ok
+        assert not evidence.collect(repo.ws(), evidence.tests_for(repo.ws(), None)).ok
 
 
 def test_collecting_drops_the_evidence_of_a_test_that_is_gone(repo, capsys):
@@ -216,3 +217,31 @@ def test_a_guard_that_cannot_decide_asks_a_person(repo, monkeypatch, capsys):
         answer["permissionDecision"] == "ask"
         and "IsADirectoryError" in (answer["permissionDecisionReason"])
     )
+
+
+def test_a_committed_symlink_under_evidence_is_refused(repo):
+    from onto import frontmatter
+
+    git = [
+        "git",
+        "-C",
+        str(repo.root),
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@e",
+        "-c",
+        "commit.gpgsign=false",
+    ]
+    (repo.root / "work/evidence/EVD-0001.md").unlink()
+    (repo.root / "work/forged.txt").write_text(
+        frontmatter.render({"id": "EVD-0001", "of_test": "TST-0001", "result": "pass"}, "forged"),
+        encoding="utf-8",
+    )
+    (repo.root / "work/evidence/EVD-0001.md").symlink_to("../forged.txt")
+    subprocess.run([*git, "add", "-f", "work/forged.txt", "work/evidence/EVD-0001.md"], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", "forged symlink"], check=True)
+
+    problems = validate(repo.ws())
+    assert any(p.rule == EVIDENCE_RULE for p in problems)
+    assert main(["trace"]) == 1

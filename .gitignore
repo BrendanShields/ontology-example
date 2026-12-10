@@ -20,4 +20,8 @@ prov/verify.json
 mods/*/.claude-plugin/types/
 mods/*/tsconfig.json
 
+# External skills installed locally (kept out of templates by tools/sync_templates.py)
+.claude/skills/hyperframes/
+skills-lock.json
+
 .DS_Store

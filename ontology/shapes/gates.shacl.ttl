@@ -136,11 +136,12 @@ gate:SupersededDecisionIsMarked a sh:NodeShape ;
 gate:ReplacedRequirementIsMarked a sh:NodeShape ;
     sh:targetClass wf:Requirement ;
     sh:sparql [
-        sh:message "Requirement is replaced by {?value}, which is done, but its status is not superseded." ;
+        sh:message "Requirement is replaced by {?value}, which is decided, but its status is not superseded." ;
         sh:prefixes gate: ;
         sh:select """
             SELECT $this ?value WHERE {
-                ?value a wf:Requirement ; prov:wasRevisionOf $this ; wf:status "done" .
+                ?value a wf:Requirement ; prov:wasRevisionOf $this ; wf:status ?decided .
+                FILTER (?decided IN ("done", "superseded"))
                 $this wf:status ?status .
                 FILTER (?status != "superseded")
             }""" ] ;

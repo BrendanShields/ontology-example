@@ -127,9 +127,9 @@ def collect(ws: Workspace, tests: list[WorkItem]) -> Collection:
     done = subprocess.run(
         [*command, *paths], cwd=ws.cfg.root, capture_output=True, text=True, check=False
     )
-    if done.returncode == 1 and RECORDED not in done.stdout:
-        # 1 with no word from the recorder: pytest stopped before it ran anything.
-        return Collection(1, (done.stdout + done.stderr).strip(), ok=False)
+    if done.returncode in (0, 1) and RECORDED not in done.stdout:
+        # No word from the recorder: pytest stopped early or recording failed.
+        return Collection(done.returncode or 1, (done.stdout + done.stderr).strip(), ok=False)
     ws.reload()
     # 0: all passed, 1: some failed. Anything else means pytest could not run them.
     return Collection(

@@ -78,7 +78,7 @@ test('the pane shows the stage of the task in hand, on every surface', async ($,
   on('session.cwd', () => ({ value: '/repo/apps/call-qa-agent' }))
   // onto.toml is found two folders up, at the monorepo root.
   on('fs.stat', (_, e) =>
-    e.path === '/repo/onto.toml'
+    e.path === '/repo/onto.toml' || e.path === '/repo/bin/onto'
       ? { value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } }
       : { deny: 'missing' },
   )
@@ -123,7 +123,8 @@ test('started one level above the checkout, the monorepo is still found', async 
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.cwd', () => ({ value: '/home/user' }))
   on('fs.stat', (_, e) =>
-    e.path === '/home/user/ontology-example/onto.toml'
+    e.path === '/home/user/ontology-example/onto.toml' ||
+    e.path === '/home/user/ontology-example/bin/onto'
       ? { value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } }
       : { deny: 'missing' },
   )
@@ -144,6 +145,27 @@ test('started one level above the checkout, the monorepo is still found', async 
   await $.command.run(RUN)
 
   expect(calls.at(-1)?.[0]).toBe('/home/user/ontology-example/bin/onto')
+})
+
+test('without bin/onto the mod falls back to uv run onto', async ($, on) => {
+  on('command.register', () => ({ value: { command: 'sdlc' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.cwd', () => ({ value: '/adopted' }))
+  on('fs.stat', (_, e) =>
+    e.path === '/adopted/onto.toml'
+      ? { value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false } }
+      : { deny: 'missing' },
+  )
+  const calls: (readonly string[])[] = []
+  on('process.run', (_, e) => {
+    calls.push(e.argv)
+
+    return ran(JSON.stringify(VIEW))
+  })
+
+  await $.command.run(RUN)
+
+  expect(calls.at(-1)).toEqual(['uv', 'run', 'onto', 'view', '--format', 'json'])
 })
 
 test('outside the monorepo the pane says so', async ($, on) => {

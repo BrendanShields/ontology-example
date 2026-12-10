@@ -181,6 +181,16 @@ def test_branch_scope_follows_the_trace_links(repo):
     repo.write("apps/call-qa-agent/src/call_qa_agent/agent.py", "x = 1\n")
     assert {"REQ-0001", "REQ-0002"} <= gates.branch_scope(repo.ws())
 
+    # A misnamed work item file still enters branch scope under its frontmatter id.
+    subprocess.run([*git, "checkout", "-q", "--", "."], check=True)
+    (repo.root / "apps/call-qa-agent/src/call_qa_agent/agent.py").unlink()
+    repo.write(
+        "work/misnamed.md",
+        "---\nid: REQ-0099\ntitle: Misnamed\nstatus: done\nbounded_context: call-qa\n"
+        "ears_text: The system shall score a `Call`.\nuses_terms: [Call]\n---\n",
+    )
+    assert "REQ-0099" in gates.branch_scope(repo.ws())
+
 
 def test_a_branch_with_no_base_to_compare_with_is_answerable_for_everything(repo):
     git = ["git", "-C", str(repo.root), "-c", "user.name=t", "-c", "user.email=t@example.com"]
@@ -493,6 +503,57 @@ def test_prov_emit_writes_one_file_per_change(repo, monkeypatch, capsys):
     code, out = run("prov", "emit", monkeypatch=monkeypatch, capsys=capsys)
     assert code == 0 and out.out.strip() == "prov/CHG-0001.ttl"
     assert "prov:Activity" in (repo.root / "prov/CHG-0001.ttl").read_text()
+
+
+def test_prov_and_view_match_enum_parent_decisions_and_design_detail(repo):
+    verified(
+        repo,
+        status="in_progress",
+        ears_text="The system shall record `MET`.",
+        uses_terms=["MET"],
+    )
+    repo.item("TASK-0001", status="in_progress")
+    repo.item("DEC-0001", uses_terms=["FindingOutcome"])
+    repo.item("DEC-0002", affects=["tests/test_example.py"])
+    repo.item("CHG-0001", status="done")  # done Change over an in_progress Task
+    ws = repo.ws()
+
+    closure_decs = {item.id for item in prov.change_closure(ws, ws.by_id["CHG-0001"]) if item.cls == "Decision"}
+    assert closure_decs == {"DEC-0001", "DEC-0002"}
+
+    built = view.build(ws)
+    (task,) = built["tasks"]
+    design = next(s for s in task["stages"] if s["key"] == "design")
+    trace = next(s for s in task["stages"] if s["key"] == "trace")
+    assert design["state"] == "done" and "DEC-0001" in design["detail"]
+    assert trace["detail"].startswith("1 problem(s):") and "TASK-0001" in trace["detail"]
+
+    # When design is satisfied via the decision log rather than a Decision item, say so cleanly.
+    (repo.root / "work/DEC-0001.md").unlink()
+    prov.append_decision(ws.cfg, "TASK-0001", phase="design", decision="d", why="w")
+    design_logged = next(
+        s for s in view.build(repo.ws())["tasks"][0]["stages"] if s["key"] == "design"
+    )
+    assert design_logged["state"] == "done" and design_logged["detail"] == "design decision logged"
+
+
+def test_build_and_prov_emit_handle_invalid_out_targets_cleanly(repo, tmp_path, capsys):
+    verified(repo, status="done")
+    repo.item("TASK-0001", status="done")
+    repo.item("CHG-0001", status="done")
+
+    # build --out <dir> refuses cleanly, and --out <nested/file> creates parent folders.
+    assert main(["build", "--out", str(tmp_path)]) == 1
+    assert "--out" in capsys.readouterr().err
+    nested = tmp_path / "nested" / "graph.ttl"
+    assert main(["build", "--out", str(nested)]) == 0
+    assert nested.is_file()
+
+    # prov emit --out <existing file> refuses cleanly.
+    taken = tmp_path / "taken.txt"
+    taken.write_text("x", encoding="utf-8")
+    assert main(["prov", "emit", "--out", str(taken)]) == 1
+    assert "--out" in capsys.readouterr().err
 
 
 # --- the view ----------------------------------------------------------------------

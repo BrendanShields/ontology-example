@@ -263,3 +263,52 @@ def test_the_ledger_and_its_commands_hold_no_planted_phrase(files, tmp_path, cap
     written = ledger.read_text(encoding="utf-8")
     assert len(written.splitlines()) == 3
     assert not any(phrase in written for phrase in PLANTED)
+
+
+def test_non_utf8_replay_and_untrusted_request_id_and_direct_agent_log_no_planted_phrase(
+    files, tmp_path, capsys, logged, monkeypatch
+):
+    from call_qa_agent import agent
+    from call_qa_agent.generated import Call, Scorecard
+
+    bad_replay = tmp_path / "bad-replay.json"
+    bad_replay.write_bytes(b'{"steps": [\xff\xfe]}')
+    code = cli.main(evaluate(files, "call", "--replay", str(bad_replay)))
+    err = capsys.readouterr().err
+    assert code == 2 and "not UTF-8 text" in err and "0xff" not in err
+
+    body = {"type": "error", "error": {"type": "invalid_request_error", "message": SPOKEN}}
+    transport = httpx2.MockTransport(
+        lambda request: httpx2.Response(400, json=body, headers={"request-id": SPOKEN})
+    )
+    client = anthropic.Anthropic(
+        api_key="test-key",
+        max_retries=0,
+        http_client=anthropic.DefaultHttpxClient(transport=transport),
+    )
+    monkeypatch.setattr(cli, "make_client", lambda settings: client)
+    code, reached = run(evaluate(files), capsys, logged)
+    assert (code, reached) == (2, [])
+
+    # Valid Anthropic request ids are still shown.
+    valid_transport = httpx2.MockTransport(
+        lambda request: httpx2.Response(400, json=body, headers={"request-id": "req_011CSw8A3x"})
+    )
+    valid_client = anthropic.Anthropic(
+        api_key="test-key",
+        max_retries=0,
+        http_client=anthropic.DefaultHttpxClient(transport=valid_transport),
+    )
+    monkeypatch.setattr(cli, "make_client", lambda settings: valid_client)
+    cli.main(evaluate(files))
+    assert "req_011CSw8A3x" in capsys.readouterr().err
+
+    # Calling agent.evaluate() directly also keeps DEBUG SDK records from logging Utterance text.
+    claude = FakeClaude(reply(*STEPS[7:]))
+    call_obj = Call.model_validate(CALL)
+    scorecard_obj = Scorecard.model_validate(SCORECARD)
+    logged.written.clear()
+    agent.evaluate(call_obj, scorecard_obj, claude.client)
+    assert not any(
+        phrase in text for _, text in logged.written for phrase in PLANTED
+    )

@@ -342,24 +342,33 @@ def _deny_rules(cfg, *, check: bool) -> int:
 # --- the graph -------------------------------------------------------------------
 
 
+def _check_output_path(ws, target: Path) -> None:
+    """`onto` runs without a permission prompt, so `--out` must not write over a guarded file."""
+    from . import guard
+
+    resolved = target.resolve()
+    decision, reason = guard.decide(ws, str(resolved))
+    if decision != guard.ALLOW or reason:
+        raise ValueError(
+            f"--out {ws.cfg.rel(resolved)} is a file the guard protects, and "
+            "this command does not write over it: name another file"
+        )
+
+
 def _build(args) -> int:
     from rdflib import RDF
 
-    from . import guard
     from .graph import build_graph
 
     ws = _workspace()
     if args.out:
-        # `onto` runs without a permission prompt, so it must not be a way round the guard.
         out = Path(args.out).resolve()
-        decision, reason = guard.decide(ws, str(out))
-        if decision != guard.ALLOW or reason:
-            raise ValueError(
-                f"--out {ws.cfg.rel(out)} is a file the guard protects, and the graph "
-                "is not written over it: name another file"
-            )
+        if out.is_dir():
+            raise ValueError(f"--out {args.out} is a folder: name the file to write the graph to")
+        _check_output_path(ws, out)
     graph = build_graph(ws)
     if args.out:
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(graph.serialize(args.format), encoding="utf-8")
     counts: dict[str, int] = {}
     for item in ws.items:
@@ -603,10 +612,14 @@ def _prov_emit(args) -> int:
     else:
         scope = _scope(ws, args.scope)
         changes = [c for c in ws.of_class("Change") if scope is None or c.id in scope]
+    out_dir = Path(args.out) if args.out else ws.cfg.prov_dir
+    if out_dir.exists() and not out_dir.is_dir():
+        raise ValueError(f"--out {args.out} is a file: name the folder the bundles go in")
     if not changes:
         return 0
     log_dir = Path(args.from_decision_log) if args.from_decision_log else ws.cfg.audit_dir
-    out_dir = Path(args.out) if args.out else ws.cfg.prov_dir
+    for change in changes:
+        _check_output_path(ws, out_dir / f"{change.id}.ttl")
     for path in prov.emit(ws, build_graph(ws), out_dir, changes=changes, log_dir=log_dir):
         print(ws.cfg.rel(path))
     return 0

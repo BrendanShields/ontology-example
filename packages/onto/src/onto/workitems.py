@@ -34,6 +34,7 @@ def validate(ws: Workspace, only: set[str] | None = None) -> list[Violation]:
     problems = [p for p in ws.load_problems if wanted(p.file or "")]
 
     seen: dict[str, WorkItem] = {}
+    repo_files: list[str] | None = None
     for item in ws.items:
         first = seen.setdefault(item.id, item)
         if first is not item and wanted(item.rel):
@@ -48,11 +49,20 @@ def validate(ws: Workspace, only: set[str] | None = None) -> list[Violation]:
                 )
             )
         if wanted(item.rel):
-            problems.extend(validate_item(ws, item))
+            if (
+                repo_files is None
+                and item.cls == "Decision"
+                and item.status != "superseded"
+                and item.values("affects")
+            ):
+                repo_files = repository_files(ws.cfg)
+            problems.extend(validate_item(ws, item, repo_files=repo_files))
     return problems
 
 
-def validate_item(ws: Workspace, item: WorkItem) -> list[Violation]:
+def validate_item(
+    ws: Workspace, item: WorkItem, *, repo_files: list[str] | None = None
+) -> list[Violation]:
     if item.cls is None:
         patterns = tuple(p.pattern for p in ws.schema.record_classes.values())
         return [
@@ -173,7 +183,11 @@ def validate_item(ws: Workspace, item: WorkItem) -> list[Violation]:
                 )
 
     if item.cls == "Decision" and item.status != "superseded":
-        files = repository_files(ws.cfg) if item.values("affects") else []
+        files = (
+            (repo_files if repo_files is not None else repository_files(ws.cfg))
+            if item.values("affects")
+            else []
+        )
         for glob in item.values("affects"):
             if not any(matches(rel, (glob,)) for rel in files):
                 problem(

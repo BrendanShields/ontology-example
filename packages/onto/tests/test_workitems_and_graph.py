@@ -176,6 +176,24 @@ def test_onto_new_writes_a_valid_item_with_the_next_id(repo):
     assert validate(repo.ws()) == []
 
 
+def test_onto_new_skips_unreadable_work_item_ids_instead_of_overwriting(repo):
+    broken = repo.write("work/REQ-0002.md", "not valid frontmatter\n")
+    ws = repo.ws()
+    assert create.next_id(ws, "Requirement") == "REQ-0003"
+    path, problems = create.create(
+        ws,
+        "Requirement",
+        {
+            "title": "Scores are whole numbers",
+            "bounded_context": "call-qa",
+            "ears_text": "The system shall store each `score` as a whole number.",
+            "uses_terms": ["score"],
+        },
+    )
+    assert path is not None and path.name == "REQ-0003.md" and problems == []
+    assert broken.read_text(encoding="utf-8") == "not valid frontmatter\n"
+
+
 def test_onto_new_refuses_an_invalid_item_and_writes_nothing(repo):
     ws = repo.ws()
     fields = create.parse_fields(
@@ -427,3 +445,25 @@ def test_warnings_are_not_errors(repo):
     repo.item("REQ-0001", title="Score against the rubric")
     problems = problems_of(repo)
     assert warnings(problems) and not errors(problems)
+
+
+def test_create_handles_case_folded_ids_and_multiline_dashes(repo):
+    from onto import create, paths
+
+    # Multiline scalar containing --- must not split frontmatter or write invalid YAML.
+    path, probs = create.create(
+        repo.ws(),
+        "OntologyChangeRequest",
+        {
+            "title": "hello\n---\nstatus: in_progress\n---",
+            "bounded_context": "call-qa",
+            "proposed_term": "Foo",
+            "justification": "Why",
+        },
+    )
+    assert path is not None and not errors(probs)
+    assert not errors(problems_of(repo))
+
+    if paths.ignores_case(repo.ws().cfg.root):
+        repo.write("work/req-0001.md", "existing\n")
+        assert create.next_id(repo.ws(), "Requirement") == "REQ-0002"

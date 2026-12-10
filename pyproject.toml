@@ -95,6 +95,7 @@ forbidden_modules = [
     "sqlite3",
     "urllib",
     "http",
+    "httpx",
     "httpx2",
     "requests",
 ]

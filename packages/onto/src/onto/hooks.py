@@ -36,15 +36,27 @@ def edited_file(event: dict) -> str | None:
     tool_input = event.get("tool_input")
     if isinstance(tool_input, dict):
         for name in ("file_path", "notebook_path"):
-            if isinstance(tool_input.get(name), str):
-                return tool_input[name]
+            value = tool_input.get(name)
+            if isinstance(value, str) and value:
+                return value
     return None
 
 
 def readable(tool_input: dict) -> bool:
-    """False if `edits` is there and is not a list of edits: nothing can say what it writes."""
-    edits = tool_input.get("edits")
-    return edits is None or (isinstance(edits, list) and all(isinstance(e, dict) for e in edits))
+    """Whether `tool_input` has an edit shape `text_after` knows how to apply."""
+    if isinstance(tool_input.get("content"), str):
+        return True
+    if "edits" in tool_input:
+        edits = tool_input["edits"]
+        return isinstance(edits, list) and all(
+            isinstance(e, dict)
+            and isinstance(e.get("old_string"), str)
+            and isinstance(e.get("new_string"), str)
+            for e in edits
+        )
+    return isinstance(tool_input.get("old_string"), str) and isinstance(
+        tool_input.get("new_string"), str
+    )
 
 
 def text_after(tool_input: dict, current: str | None) -> str | None:

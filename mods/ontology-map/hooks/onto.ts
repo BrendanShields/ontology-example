@@ -8,14 +8,18 @@ export type Ran =
   | { status: 'ok'; view: unknown }
   | { status: 'error'; message: string }
 
-async function holdsConfig($: EngineInterface, dir: string): Promise<boolean> {
+async function exists($: EngineInterface, path: string): Promise<boolean> {
   try {
-    await $.fs.stat(`${dir}/onto.toml`)
+    await $.fs.stat(path)
 
     return true
   } catch {
     return false
   }
+}
+
+async function holdsConfig($: EngineInterface, dir: string): Promise<boolean> {
+  return exists($, `${dir}/onto.toml`)
 }
 
 // The monorepo root: the nearest folder, from the session's own upwards, that
@@ -64,10 +68,10 @@ export async function runView($: EngineInterface): Promise<Ran> {
     }
   }
   try {
-    const ran = await $.process.run(
-      [`${root}/bin/onto`, 'view', '--format', 'json'],
-      { cwd: root, timeoutMs: 30_000 },
-    )
+    const argv = (await exists($, `${root}/bin/onto`))
+      ? [`${root}/bin/onto`, 'view', '--format', 'json']
+      : ['uv', 'run', 'onto', 'view', '--format', 'json']
+    const ran = await $.process.run(argv, { cwd: root, timeoutMs: 30_000 })
 
     if (ran.exitCode !== 0) {
       return {
