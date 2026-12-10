@@ -376,7 +376,9 @@ The app talks to the Messages API directly and hosts its own tool loop, and `--p
 uv build --package onto-cli --out-dir dist
 
 # in your repository
-uv add --dev "onto-cli[gen] @ file:///path/to/dist/onto_cli-0.1.0-py3-none-any.whl"
+mkdir -p vendor
+cp /path/to/dist/onto_cli-0.1.0-py3-none-any.whl vendor/
+uv add --dev "onto-cli[gen] @ ./vendor/onto_cli-0.1.0-py3-none-any.whl"
 uv run onto init --context loans --domain-path "src/loans/domain/**" \
   --base-uri https://ontology.your-org.example
 ```
@@ -475,19 +477,20 @@ The framework was checked, part by part, against a candidate specification for a
 | The whole lifecycle, including release and operation | adapted | Incident and three links were added. A Release class is deferred and an operate stage is rejected | `DEC-0018` |
 | A layout other teams copy | adapted | `onto init` scaffolds from templates in the package, and the layout is configuration | `DEC-0019` |
 
-`DEC-0009` to `DEC-0020` were decided by Claude during the build, at the repository owner's request. Each says so, and each is for a person to confirm.
+`DEC-0009` to `DEC-0020` were drafted by Claude during the build and confirmed by the repository owner (`@BrendanShields`).
 
 ## What was checked, and what was not
 
-Checked on 2026-11-26, on one Apple laptop, by running the command named:
+Checked on 2026-12-10, on one Apple laptop, by running the command named:
 
-- `make check` exits 0. 731 tests are collected: 462 for the tooling, 247 for the app, 22 for the competency questions. 730 pass and 1 is skipped: `test_a_known_disagreement_is_still_one` in `test_generator_agreement.py`, which has no case while `KNOWN_DISAGREEMENTS` is empty. On a volume that tells `DOMAIN` from `domain`, the letter-case test in `test_guard_hardening.py` would skip as well.
+- `make check` exits 0. 773 tests are collected: 492 for the tooling, 259 for the app, 22 for the competency questions. 772 pass and 1 is skipped: `test_a_known_disagreement_is_still_one` in `test_generator_agreement.py`, which has no case while `KNOWN_DISAGREEMENTS` is empty. On a volume that tells `DOMAIN` from `domain`, the letter-case tests in `test_guard_hardening.py` and `test_branch_gates.py` would skip as well.
 - `bin/onto validate` reports 113 work items, 0 errors, 0 warnings. `bin/onto trace` reports 24 of 24 agreed requirements verified by passing evidence. `bin/onto rules` reports 10 bound terms, 0 errors. `bin/onto verify --scope all` reports that every gate holds.
 - `make hooks` drove each hook with a payload in the shape the Claude Code hooks reference documents, in a scratch repository, and checked its answer and exit code.
-- `make mods`: the three mods pass `claude plugin validate` and their 8 tests, with Claude Code 2.1.332.
+- `make mods`: the three mods pass `claude plugin validate` and their 9 tests, with Claude Code 2.1.339.
 - `uv run lint-imports` keeps 5 contracts. `tools/check_vendored.py` finds the 14 vendored files unchanged.
 - `gen-owl` runs on the call-qa glossary and emits no `FunctionalProperty`, `disjointWith` or `oneOf`. Its output is not kept.
 - The offline replay and the review and publication commands above were run, and the output shown is what they printed.
+- An independent three-adversary `interrogate` review (Requirements, Decisions in force, and Data & Guardrails lenses) was run on `TASK-0004`, `TASK-0008`, `TASK-0009` and the hardening pass; its 21 verified findings were fixed with regression tests and logged under `.audit/`.
 - The adoption guide was walked by hand in a temporary repository: `onto init`, the five checks after it, a Requirement from written to verified, and a rule change that `onto trace` refused while the new Requirement was not done and accepted once it was. This used the editable install of this repository, not a wheel. Separately, the guide's install route was run from a built wheel committed into a new repository: `onto init`, a commit, then a fresh clone with the build folder moved away, where `uv sync --locked`, each step of the scaffolded workflow and `make onto-check` exited 0. The guide's steps for a first glossary term, an Incident, CI and code owners were not walked by hand.
 
 Observed in the session that built this, and not by a test: the guard asked a person before each request was approved and before each edit to an ontology source.
@@ -504,25 +507,24 @@ Not checked:
 - **No playbook has been followed end to end by an agent in a live session.** The hooks were driven with payloads. The Incident and Rule change routes were exercised through the command line in tests.
 - **The scaffolded Claude Code layer of an adopting repository has not been opened in Claude Code.** The adoption test runs the commands and feeds the hooks their events.
 - **Nobody has looked at a mod's pane.** The tests mount each pane on the terminal, desktop, VS Code and mobile surfaces and check what it contains, not how it looks.
-- **The independent review that the playbooks ask for is owed** on `TASK-0004`, `TASK-0008` and `TASK-0009`. Their decision logs under `.audit/` say so.
 - **The measurements inside the Decisions were taken during validation**, on prototypes in a scratch directory that is not in this repository. Each Decision says which numbers were measured then and which were run for the record.
 
 ## Known limits and open decisions
 
 What a reader must know before relying on this. The first five are product decisions somebody has to make.
 
-- **The approval of a request is not cryptographically a person.** The guard asks, and the branch gate checks that a request in progress or done changed on the branch. A shell command can set a request's status, and then only the Bash permission prompt stands in the way. An approved request's context and text can be rewritten with no prompt. Code owner review of the pull request is the control, and the CODEOWNERS file is a template.
+- **The approval of a request is not cryptographically a person.** The guard asks on status approval and `bounded_context` retargeting, and the branch gate checks that an active request (not one already `done` at base) changed on the branch. A shell command can still set a request's status, and then only the Bash permission prompt stands in the way. An approved request's prose can still be edited with no prompt. Code owner review of the pull request (configured in [`.github/CODEOWNERS`](.github/CODEOWNERS)) is the control.
 - **The ledger is not tamper-evident, and it is POSIX only.** A removed line is not noticed. A reviewer is an unauthenticated string. The lock needs `fcntl`, so there is no Windows path, and it may not hold on a network file system.
 - **Evidence is pytest only.** A Test item's `path` is a pytest node. A team with another test runner gets the vocabulary checks and no traceability gate.
 - **There is no upgrade path after `onto init`.** It writes missing files and never updates one.
 - **An Evaluation has no identifier in the glossary.** A Review names it by Call and Scorecard, so a second Evaluation of the same Call is refused in every state, and a withheld one cannot be replaced (`DEC-0012`).
 - **Function and constant names in a domain layer are unchecked.** `onto check-terms` blocks a denied synonym anywhere and warns on a class with a coined name. A function named outside the glossary passes.
 - **An Incident reads only statuses.** One that `breaks` a Requirement which was never set back from done can be closed at once. An Incident set to superseded passes the graph gate, and only `onto validate` refuses it.
-- **The rule scan goes by name.** A term in a parameter default or in dead code counts as produced. The proof half checks that a verified Requirement lists the term, not that its Test exercises the rule.
-- **The import contracts are deny lists.** A new module nobody listed can be imported by the domain layer.
+- **The rule scan goes by name.** A term in dead code counts as produced. The proof half checks that a verified Requirement lists the term, not that its Test exercises the rule.
+- **The import contracts are deny lists.** A new module nobody listed passes `lint-imports` on its own; for `call-qa`, `apps/call-qa-agent/tests/test_domain_layer.py` adds an allowlist backstop in pytest.
 - **A Requirement cannot be withdrawn with nothing in its place, and nothing is retired from the record.**
 - **The gates are code and configuration in the tree they judge.** In this repository the tooling lives under `packages/onto/`, so a change to a gate is part of the change under review: an exemption written into `gates.py` passes every step of `make check`. The guard asks before Claude's file tools edit `onto.toml`, the settings and the workflow, and it does not ask for `packages/onto/**`, `bin/onto`, the `Makefile` or `ontology/cq/**`. `onto validate` fails when `onto.toml` lists no graph gates, leaves an ontology source unprotected or compares the branch with itself, and `onto guard --check-settings` fails when a hook or a deny rule is gone. A setting that was loosened and is still valid passes. Code owner review of those paths is the control, and no gate requires it.
-- **`onto build --out` writes to any path,** and `bin/onto` is allow-listed, so it can overwrite a guarded file without a prompt.
+- **`--out` on `onto build`, `onto prov emit` and `onto verify` refuses guarded files,** though because `bin/onto` is allow-listed, they can still write to unguarded paths without a prompt.
 - **With no base branch to compare with, the stop gate sees only uncommitted changes.** `onto trace` in `make check` and CI fails with `gate:BranchBaseIsKnown` instead. A push to the default branch compares it with itself, so the pull-request run is the control for an ontology change.
 - **No property reads what is sent to the model.** A fault in the text of a tool result or in the conversation history passes the bounded checks.
 
@@ -543,4 +545,4 @@ Left out on purpose, each with its Decision: OWL axioms as gates and a committed
 
 ## Licence
 
-The files under `.claude/pstack/upstream/` and the skills adapted from them are MIT licensed by their authors: see [`.claude/pstack/LICENSE`](.claude/pstack/LICENSE). The rest of the repository has no licence file yet. Add the one you want before sharing it.
+MIT License — see [`LICENSE`](LICENSE). The files under `.claude/pstack/upstream/` and the skills adapted from them are MIT licensed by their original authors: see [`.claude/pstack/LICENSE`](.claude/pstack/LICENSE).
