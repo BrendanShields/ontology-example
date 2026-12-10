@@ -36,37 +36,97 @@ def definition(term: str) -> str:
 def finding_schema(scorecard: Scorecard) -> dict:
     """The input schema of `record_finding`: a Finding for one Criterion of this Scorecard."""
     schema = _generated("call-qa.schema.json")
-    finding = schema["$defs"]["Finding"]
-    outcome = schema["$defs"]["FindingOutcome"]
-    properties = finding["properties"]
-    return {
-        "type": "object",
-        "properties": {
-            "criterion": {
+    defs = schema["$defs"]
+    raw = defs["Finding"]["properties"]
+    preferred = ("criterion", "finding_outcome", "cited_utterances", "rationale")
+    ordered = [*[k for k in preferred if k in raw], *[k for k in raw if k not in preferred]]
+    properties: dict[str, dict] = {}
+    for name in ordered:
+        spec = raw[name]
+        if name == "criterion":
+            properties[name] = {
                 "type": "string",
                 "enum": [criterion.criterion_id for criterion in scorecard.criteria],
-                "description": properties["criterion"]["description"],
-            },
-            "finding_outcome": {
-                "type": "string",
-                "enum": outcome["enum"],
-                "description": properties["finding_outcome"]["description"],
-            },
-            "cited_utterances": {
-                "type": "array",
-                "items": {"type": "integer"},
-                "description": properties["cited_utterances"]["description"],
-            },
-            "rationale": {
-                "type": "string",
-                "description": properties["rationale"]["description"],
-            },
-        },
+                "description": spec["description"],
+            }
+        else:
+            properties[name] = _strict_property(spec, defs)
+    return {
+        "type": "object",
+        "properties": properties,
         # Strict tool use wants every property required and nothing extra. An
         # empty list is how a NOT_APPLICABLE Finding says it cites nothing.
-        "required": ["criterion", "finding_outcome", "cited_utterances", "rationale"],
+        "required": list(properties),
         "additionalProperties": False,
     }
+
+
+def _allows_null(schema: dict) -> bool:
+    kind = schema.get("type")
+    if kind == "null" or (isinstance(kind, list) and "null" in kind):
+        return True
+    return any(
+        _allows_null(branch) for branch in schema.get("anyOf", ()) if isinstance(branch, dict)
+    )
+
+
+def _strict_property(spec: dict, defs: dict) -> dict:
+    """Normalise one LinkML JSON Schema property for strict tool use."""
+    out: dict = {}
+    if "$ref" in spec:
+        target = defs[spec["$ref"].rsplit("/", 1)[-1]]
+        out.update(_strict_property(target, defs))
+    elif "anyOf" in spec:
+        branches = [branch for branch in spec["anyOf"] if branch != {"type": "null"}]
+        has_null = len(branches) < len(spec["anyOf"])
+        if len(branches) == 1:
+            resolved = _strict_property(branches[0], defs)
+            if has_null and resolved.get("type") != "array" and not _allows_null(resolved):
+                if (
+                    "enum" in resolved
+                    or "properties" in resolved
+                    or "type" not in resolved
+                    or isinstance(resolved.get("type"), list)
+                ):
+                    out["anyOf"] = [resolved, {"type": "null"}]
+                else:
+                    resolved["type"] = [resolved["type"], "null"]
+                    out.update(resolved)
+            else:
+                out.update(resolved)
+        else:
+            out["anyOf"] = [
+                branch if branch == {"type": "null"} else _strict_property(branch, defs)
+                for branch in spec["anyOf"]
+            ]
+    else:
+        kind = spec.get("type")
+        non_null = [t for t in kind if t != "null"] if isinstance(kind, list) else []
+        has_null = isinstance(kind, list) and len(non_null) < len(kind)
+        if has_null and len(non_null) == 1 and ("enum" in spec or "properties" in spec):
+            inner = _strict_property(
+                {k: v for k, v in spec.items() if k != "description"} | {"type": non_null[0]},
+                defs,
+            )
+            out["anyOf"] = [inner, {"type": "null"}]
+        else:
+            if isinstance(kind, list):
+                out["type"] = non_null[0] if non_null == ["array"] else list(dict.fromkeys(kind))
+            elif kind is not None:
+                out["type"] = kind
+            if "items" in spec:
+                out["items"] = _strict_property(spec["items"], defs)
+            if "properties" in spec:
+                out["properties"] = {
+                    name: _strict_property(prop, defs) for name, prop in spec["properties"].items()
+                }
+                out["required"] = list(out["properties"])
+                out["additionalProperties"] = False
+            if "enum" in spec:
+                out["enum"] = spec["enum"]
+    if "description" in spec:
+        out["description"] = spec["description"]
+    return out
 
 
 def tool_definitions(scorecard: Scorecard) -> list[dict]:

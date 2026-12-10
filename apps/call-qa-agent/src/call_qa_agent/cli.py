@@ -36,7 +36,15 @@ import anthropic
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from .agent import EvaluationIncomplete, Settings, Trace, evaluate, make_client, with_overrides
+from .agent import (
+    EFFORTS,
+    PLATFORMS,
+    EvaluationIncomplete,
+    Settings,
+    Trace,
+    evaluate,
+    make_client,
+)
 from .domain.publication import Refused
 from .generated import (
     Call,
@@ -90,7 +98,16 @@ def _parsed(path: Path, cls: type[BaseModel]):
 
 
 def load_call(path: Path) -> Call:
-    return _parsed(path, Call)
+    """The Call in a file. Raises Unreadable if two Utterances share a sequence number."""
+    call = _parsed(path, Call)
+    numbers = [utterance.sequence for utterance in call.utterances]
+    repeated = sorted({number for number in numbers if numbers.count(number) > 1})
+    if repeated:
+        raise Unreadable(
+            f"Call {call.call_id} has more than one Utterance with the "
+            f"sequence {', '.join(str(number) for number in repeated)}"
+        )
+    return call
 
 
 def load_scorecard(path: Path) -> Scorecard:
@@ -113,6 +130,16 @@ def _identifier(value: str) -> str:
     return value
 
 
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("must be an integer") from None
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return parsed
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="call-qa", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -126,9 +153,9 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--trace", action="store_true", help="show each tool call and its result")
     run.add_argument("--json", action="store_true", help="print the Evaluation as JSON")
     run.add_argument("--model")
-    run.add_argument("--platform", choices=("anthropic", "bedrock"))
-    run.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))
-    run.add_argument("--max-turns", type=int)
+    run.add_argument("--platform", choices=PLATFORMS)
+    run.add_argument("--effort", choices=EFFORTS)
+    run.add_argument("--max-turns", type=_positive_int)
     run.add_argument(
         "--no-fallback",
         action="store_true",
@@ -217,15 +244,18 @@ def _evaluate(args, scorecard: Scorecard) -> int:
         if args.replay:
             evaluation = replay(call, scorecard, _steps(args.replay), trace)
         else:
-            settings = with_overrides(
-                Settings.from_env(),
-                model=args.model,
-                platform=args.platform,
-                effort=args.effort,
-                max_turns=args.max_turns,
-                refusal_fallback=False if args.no_fallback else None,
-            )
-            evaluation = evaluate(call, scorecard, make_client(settings), settings, trace)
+            try:
+                settings = Settings.from_env(
+                    model=args.model,
+                    platform=args.platform,
+                    effort=args.effort,
+                    max_turns=args.max_turns,
+                    refusal_fallback=False if args.no_fallback else None,
+                )
+                client = make_client(settings)
+            except ValueError as error:
+                raise Unreadable(str(error)) from None
+            evaluation = evaluate(call, scorecard, client, settings, trace)
     except EvaluationIncomplete as incomplete:
         _show_trace(args, trace, scorecard)
         print(f"No Evaluation: {incomplete.reason}.", file=sys.stderr)
@@ -266,9 +296,12 @@ def _stage(path: Path, evaluation: Evaluation) -> int:
     try:
         recorded = _written(path, lambda: ledger.stage(evaluation))
     except Refused as refused:
-        print(f"Not staged: {refused.reason}, and it is not this one.", file=sys.stderr)
+        suffix = ", and it is not this one" if "cannot become STAGED" in refused.reason else ""
+        print(f"Not staged: {refused.reason}{suffix}.", file=sys.stderr)
         return 1
-    found = ledger.entry(evaluation.call, evaluation.scorecard)
+    found = _written(path, lambda: ledger.entry(evaluation.call, evaluation.scorecard))
+    if found is None:
+        raise Unreadable(f"{path}: staged Evaluation could not be read back")
     print(_standing(evaluation.call, evaluation.scorecard, found, recorded), file=sys.stderr)
     return 0
 
@@ -291,7 +324,7 @@ def _on_ledger(args) -> int:
             print(render_rejections(refused.rejections), file=sys.stderr)
         return 1
 
-    found = ledger.entry(args.call, args.scorecard)
+    found = _written(args.ledger, lambda: ledger.entry(args.call, args.scorecard))
     if found is None:
         print(f"No Evaluation of {args.call} against {args.scorecard} is staged.", file=sys.stderr)
         return 1
@@ -343,6 +376,8 @@ def _steps(path: Path) -> list[dict]:
         return load_steps(path)
     except OSError as error:
         raise Unreadable(f"{path}: {error.strerror or type(error).__name__}") from None
+    except UnicodeDecodeError:
+        raise Unreadable(f"{path}: not UTF-8 text") from None
     except json.JSONDecodeError as error:
         where = f"line {error.lineno}, column {error.colno}"
         raise Unreadable(f"{path}: not valid JSON at {where}") from None
@@ -357,7 +392,16 @@ def _kind(error: anthropic.APIStatusError) -> str:
     kind = detail.get("type")
     named = f" ({kind})" if isinstance(kind, str) and re.fullmatch(r"[a-z_]+", kind) else ""
     request = getattr(error, "request_id", None)
-    return named + (f", request {request}" if request else "")
+    safe_request = (
+        request
+        if isinstance(request, str)
+        and re.fullmatch(
+            r"req_[A-Za-z0-9]{1,64}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+            request,
+        )
+        else None
+    )
+    return named + (f", request {safe_request}" if safe_request else "")
 
 
 def _show_trace(args, trace: Trace, scorecard: Scorecard) -> None:

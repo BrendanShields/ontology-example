@@ -194,6 +194,19 @@ class TestCommands:
             assert code == 2 and "line 1" in said, name
         assert path.read_text(encoding="utf-8") == "not a line of a ledger\n"
 
+        # A directory passed as a ledger fails cleanly as unreadable, not an unhandled crash.
+        code = cli.main(["show", str(path.parent), STANDING, CARD])
+        said = capsys.readouterr().err
+        assert code == 2 and "failed with IsADirectoryError" not in said and str(path.parent) in said
+
+    def test_stage_fails_cleanly_if_staged_entry_disappears_before_reread(
+        self, path, monkeypatch, capsys
+    ):
+        monkeypatch.setattr(Ledger, "entry", lambda self, call, scorecard: None)
+        code = evaluate(STANDING, "--stage", str(path))
+        said = capsys.readouterr().err
+        assert code == 2 and "could not be read back" in said and "AttributeError" not in said
+
 
 class TestAuditTrail:
     """REQ-0021: one AuditRecord for each change of state, carrying identifiers only."""
@@ -541,3 +554,30 @@ class TestALedgerNobodyWrote:
         assert ledger.review(*KEY, "QA-0007", ReviewOutcome.CONFIRMED) is True
         assert ledger.publish(*KEY) is True
         assert ledger.entry(*KEY).publication_state is PublicationState.PUBLISHED
+
+    def test_a_bare_carriage_return_is_not_a_line_ending(self, path):
+        ledger = Ledger(path, at_noon)
+        ledger.stage(CRITICAL_FAILURE)
+        path.write_bytes(path.read_bytes().rstrip(b"\n") + b"\r")
+
+        with pytest.raises(Corrupt, match="line 1"):
+            ledger.entries()
+        with pytest.raises(Corrupt, match="line 1"):
+            ledger.review(*KEY, "QA-0007", ReviewOutcome.CONFIRMED)
+
+    @pytest.mark.parametrize(
+        "reviewer",
+        [
+            "Call-QA-Agent",
+            "CALL-QA-AGENT",
+            "call-qa-agent\u200b",
+            "\ufeffcall-qa-agent",
+            "call-qa-agent\x00",
+            "QA-0001\x1b[31m",
+        ],
+    )
+    def test_case_variant_and_control_char_reviewers_are_refused(self, path, reviewer):
+        ledger = Ledger(path, at_noon)
+        ledger.stage(CRITICAL_FAILURE)
+        with pytest.raises(Refused):
+            ledger.review(*KEY, reviewer, ReviewOutcome.CONFIRMED)

@@ -7,10 +7,10 @@ message. Definitions are quoted from the generated glossary, never retyped.
 
 from __future__ import annotations
 
-from .generated import Call, Scorecard
+from .generated import Call, FindingOutcome, Scorecard
 from .tools import FINISH_EVALUATION, RECORD_FINDING, definition
 
-OUTCOMES = ("MET", "NOT_MET", "NOT_APPLICABLE")
+OUTCOMES = tuple(outcome.value for outcome in FindingOutcome)
 
 
 def system_prompt(scorecard: Scorecard) -> str:

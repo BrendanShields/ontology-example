@@ -13,6 +13,7 @@ is decided by `session.py` and the domain layer.
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 from dataclasses import dataclass, field, replace
 
@@ -25,6 +26,8 @@ from .tools import render_rejections, run_tool, tool_definitions
 
 DEFAULT_MODEL = "claude-opus-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+PLATFORMS = ("anthropic", "bedrock")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
 class EvaluationIncomplete(Exception):
@@ -50,25 +53,63 @@ class Settings:
     fallback_model: str | None = None
     aws_region: str | None = None
 
+    def __post_init__(self) -> None:
+        if self.max_turns < 0:
+            raise ValueError("max_turns must not be negative")
+        if self.platform not in PLATFORMS:
+            raise ValueError(f"unknown platform {self.platform!r}: use 'anthropic' or 'bedrock'")
+        if self.effort not in EFFORTS:
+            raise ValueError(f"unknown effort {self.effort!r}: use one of {', '.join(EFFORTS)}")
+
     @classmethod
-    def from_env(cls) -> Settings:
+    def from_env(
+        cls,
+        *,
+        model: str | None = None,
+        platform: str | None = None,
+        effort: str | None = None,
+        max_turns: int | None = None,
+        refusal_fallback: bool | None = None,
+    ) -> Settings:
         env = os.environ
+        if max_turns is None:
+            raw_turns = env.get("CALL_QA_MAX_TURNS")
+            try:
+                max_turns = int(raw_turns) if raw_turns is not None else cls.max_turns
+            except ValueError:
+                raise ValueError("CALL_QA_MAX_TURNS must be an integer") from None
+            if max_turns < 1:
+                raise ValueError("CALL_QA_MAX_TURNS must be at least 1")
         return cls(
-            model=env.get("CALL_QA_MODEL", cls.model),
-            platform=env.get("CALL_QA_PLATFORM", cls.platform),
-            effort=env.get("CALL_QA_EFFORT", cls.effort),
-            max_turns=int(env.get("CALL_QA_MAX_TURNS", cls.max_turns)),
-            refusal_fallback=env.get("CALL_QA_REFUSAL_FALLBACK", "on").lower() != "off",
+            model=model if model is not None else env.get("CALL_QA_MODEL", cls.model),
+            platform=(
+                platform if platform is not None else env.get("CALL_QA_PLATFORM", cls.platform)
+            ),
+            effort=effort if effort is not None else env.get("CALL_QA_EFFORT", cls.effort),
+            max_turns=max_turns,
+            refusal_fallback=(
+                refusal_fallback
+                if refusal_fallback is not None
+                else env.get("CALL_QA_REFUSAL_FALLBACK", "on").lower() != "off"
+            ),
             fallback_model=env.get("CALL_QA_FALLBACK_MODEL"),
             aws_region=env.get("AWS_REGION") or env.get("AWS_DEFAULT_REGION"),
         )
 
+    def _platform_model(self, name: str) -> str:
+        if self.platform == "bedrock" and not name.startswith("anthropic."):
+            return f"anthropic.{name}"
+        return name
+
     @property
     def model_id(self) -> str:
         """The model id as the platform spells it: Bedrock ids carry an `anthropic.` prefix."""
-        if self.platform == "bedrock" and not self.model.startswith("anthropic."):
-            return f"anthropic.{self.model}"
-        return self.model
+        return self._platform_model(self.model)
+
+    @property
+    def fallback_model_id(self) -> str | None:
+        """The fallback model id with the Bedrock prefix when required."""
+        return self._platform_model(self.fallback_model) if self.fallback_model else None
 
     @property
     def middleware_fallback(self) -> bool:
@@ -99,7 +140,7 @@ def make_client(settings: Settings):
         middleware = []
         if settings.middleware_fallback:
             middleware.append(
-                anthropic.BetaRefusalFallbackMiddleware([{"model": settings.fallback_model}])
+                anthropic.BetaRefusalFallbackMiddleware([{"model": settings.fallback_model_id}])
             )
         return anthropic.AnthropicBedrockMantle(
             aws_region=settings.aws_region, middleware=middleware
@@ -198,11 +239,20 @@ def evaluate(
 
 
 def _send(client, settings: Settings, request: dict):
-    if settings.platform == "anthropic" and settings.refusal_fallback:
-        return client.beta.messages.create(betas=[FALLBACK_BETA], fallbacks="default", **request)
-    if settings.middleware_fallback:
-        return client.beta.messages.create(**request)  # the middleware acts on beta requests
-    return client.messages.create(**request)
+    # At DEBUG the SDK logs each request whole, which is the whole Call (REQ-0008, DEC-0009).
+    held = logging.root.manager.disable
+    if held < logging.INFO:
+        logging.disable(logging.INFO)
+    try:
+        if settings.platform == "anthropic" and settings.refusal_fallback:
+            return client.beta.messages.create(
+                betas=[FALLBACK_BETA], fallbacks="default", **request
+            )
+        if settings.middleware_fallback:
+            return client.beta.messages.create(**request)  # the middleware acts on beta requests
+        return client.messages.create(**request)
+    finally:
+        logging.disable(held)
 
 
 def with_overrides(settings: Settings, **overrides) -> Settings:
