@@ -34,6 +34,19 @@ const VIEW = {
     decisions_in_force: [{ id: 'DEC-0002', title: 'Call it a Scorecard' }],
     superseded_decisions: [{ id: 'DEC-0001', title: 'Call it a rubric', superseded_by: 'DEC-0002' }],
     open_change_requests: [{ id: 'OCR-0002', status: 'draft', term: 'Calibration' }],
+    open_incidents: [
+      {
+        id: 'INC-0001',
+        title: 'Scores went out early',
+        status: 'in_progress',
+        breaks: ['REQ-0001'],
+        raised: ['REQ-0008'],
+        waiting_on: ['REQ-0008'],
+      },
+    ],
+    superseded_requirements: [
+      { id: 'REQ-0009', title: 'Old rule', replaced_by: ['REQ-0016'] },
+    ],
   },
 }
 
@@ -65,6 +78,8 @@ test('the pane shows the typed plan, on every surface', async ($, on) => {
     expect((await ui.find({ type: 'Text', text: /in_progress: 1/ }))?.text).toContain('REQ-0008')
     expect((await ui.find({ type: 'Text', text: /DEC-0001 superseded/ }))?.text).toContain('DEC-0002')
     expect((await ui.find({ type: 'Text', text: /OCR-0002/ }))?.text).toContain('Calibration')
+    expect((await ui.find({ type: 'Text', text: /INC-0001/ }))?.text).toContain('waiting on REQ-0008')
+    expect((await ui.find({ type: 'Text', text: /REQ-0009 replaced by/ }))?.text).toContain('REQ-0016')
     expect(await ui.find({ type: 'Text', text: /None yet/ })).toBeDefined()
     await ui.unmount()
   }

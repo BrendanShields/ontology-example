@@ -218,6 +218,38 @@ export const register: Register = on => {
                 ))}
               </Box>
             )}
+
+            {(state.plan.open_incidents ?? []).length > 0 && (
+              <Box flexDirection="column">
+                <Text bold>Open incidents</Text>
+                {(state.plan.open_incidents ?? []).map(incident => {
+                  const named = [...incident.breaks, ...incident.raised]
+                  const detail =
+                    incident.waiting_on.length > 0
+                      ? `waiting on ${incident.waiting_on.join(', ')}`
+                      : named.length > 0
+                        ? `names ${named.join(', ')}, none open`
+                        : 'names no Requirement yet'
+
+                  return (
+                    <Text color="error" wrap="truncate-end">
+                      {incident.id} [{incident.status}] {incident.title}: {detail}
+                    </Text>
+                  )
+                })}
+              </Box>
+            )}
+
+            {(state.plan.superseded_requirements ?? []).length > 0 && (
+              <Box flexDirection="column">
+                <Text bold>Superseded requirements</Text>
+                {(state.plan.superseded_requirements ?? []).map(req => (
+                  <Text dimColor wrap="truncate-end">
+                    {req.id} replaced by {req.replaced_by.join(', ') || '?'}
+                  </Text>
+                ))}
+              </Box>
+            )}
           </Box>
         )}
         <Button key="refresh" label="Refresh" onPress={() => refresh($)} />

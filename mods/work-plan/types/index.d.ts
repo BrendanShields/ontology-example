@@ -15,12 +15,29 @@ export type PlannedTask = {
   blocked_by: string[]
 }
 
+export type OpenIncident = {
+  id: string
+  title: string
+  status: string
+  breaks: string[]
+  raised: string[]
+  waiting_on: string[]
+}
+
+export type SupersededRequirement = {
+  id: string
+  title: string
+  replaced_by: string[]
+}
+
 export type Plan = {
   order: string[]
   requirements_by_status: Record<string, string[]>
   decisions_in_force: { id: string; title: string }[]
   superseded_decisions: { id: string; title: string; superseded_by: string | null }[]
   open_change_requests: { id: string; status: string; term: string }[]
+  superseded_requirements?: SupersededRequirement[]
+  open_incidents?: OpenIncident[]
 }
 
 export type Loaded =
