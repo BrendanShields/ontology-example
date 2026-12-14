@@ -4,680 +4,834 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Product graph explorer</title>
-<meta name="claude:search" content="Shows how a product graph built from code, product files and production telemetry helps a coding agent, with measured metrics from a pilot on the OpenTelemetry Demo and eShop. Views walk through the agent workflow, replay agent tasks with the slice each gets, work out the blast radius of a change, brief someone adding a feature, map features to services with error rates, and explore the raw graph. A dashboard and graph browser in one.">
+<meta name="claude:search" content="An interactive explorer for a product graph that joins features, capabilities, services, code changes and production signals for the OpenTelemetry Demo and eShop. Click through a layered product map, a radial blast-radius view, an add-a-feature workflow, incident and change heat maps, inferred links, the ontology schema with its definitions, and with-versus-without-graph agent metrics. Styled like a transit map with deep green, white and coral.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#5a6072,#9aa2b8);--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d5dcf2,#252d4d);--cobalt:#1240e0;--link:light-dark(#1240e0,#8aa6ff);--hit:light-dark(#e0115f,#ff4f8b);--ok:light-dark(#00875f,#3ddc9a);--warn:light-dark(#b45c00,#ffb057);--bad:light-dark(#c4104f,#ff6b9b)}
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1613);--card:light-dark(#f3f6f4,#13221e);--card2:light-dark(#e7eeea,#1b2e29);
+--ink:light-dark(#10201c,#e9f1ed);--mute:light-dark(#56665f,#9db1a9);--line:light-dark(#d5ded9,#2a3f39);
+--top:#00463c;--topink:#e6f5c8;--lime:#e6f5c8;--coral:#ff6f59;
+--intent:light-dark(#257de0,#338ced);--code:light-dark(#f47230,#e76624);--change:light-dark(#6a4ce2,#9887ef);
+--signals:light-dark(#ec4647,#eb6263);--ownership:light-dark(#00a383,#00a888);--base:light-dark(#7a8a84,#7a8a84);
+--good:light-dark(#008a17,#0aac23)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
-h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
-header{background:var(--cobalt);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
-header h1{font-size:22px;font-weight:700;margin-inline-end:auto}
-nav{display:flex;flex-wrap:wrap;gap:2px}
-nav a{color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:0 12px;min-height:40px;display:flex;align-items:center;border-radius:6px}
-nav a[aria-current=page]{background:#fff;color:var(--cobalt)}
-.seg{display:flex;border:1px solid #ffffff80;border-radius:8px;overflow:hidden}
-.seg button{background:none;border:0;color:#fff;font:600 13px Inter,sans-serif;padding:0 12px;min-height:36px;cursor:pointer}
-.seg button[aria-pressed=true]{background:#fff;color:var(--cobalt)}
-.view{display:none;flex:1;min-height:0}
-.view.on{display:block;overflow:auto}
-#explore.on{display:grid}
-.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
-.lead{font-size:clamp(28px,4vw,44px);font-family:"Space Grotesk",sans-serif;font-weight:700;line-height:1.05;margin:0 0 10px}
-.sub{color:var(--mute);max-width:70ch;margin:0 0 20px}
-h2.sec{font-size:24px;margin:36px 0 6px}
-p.sec{color:var(--mute);margin:0 0 14px;max-width:75ch}
-button,select,input{font:inherit;color:inherit}
-.btn{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 12px;min-height:40px;cursor:pointer;font-size:14px}
-.btn:hover{border-color:var(--cobalt)}
-.btn.pri{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
-:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
-select,input[type=search]{background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px;font-size:16px;max-width:100%}
-label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
-.link{background:none;border:0;padding:0;color:var(--link);cursor:pointer;text-align:start;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
-.note{font-size:13px;color:var(--mute)}
-.empty{color:var(--mute);font-size:14px}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;margin:0}
+h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;font-weight:800;max-width:22ch}
+h2{font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:800;max-width:30ch}
+h3{font-size:17px;font-weight:700}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+code{font:14px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:start;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-weight:600;color:var(--mute);font-size:13px}
-pre{background:var(--zone);padding:12px;border-radius:6px;font-size:12.5px;overflow-x:auto;margin:6px 0}
-details summary{cursor:pointer;color:var(--link);font-size:14px;min-height:32px;display:flex;align-items:center}
-.badge{display:inline-block;font-size:12px;border-radius:4px;padding:1px 7px;background:var(--bg);border:1px solid var(--line);margin:0 4px 4px 0;white-space:nowrap}
-.badge.m{border-color:var(--ok);color:var(--ok)}
-.badge.p{border-color:var(--warn);color:var(--warn)}
-.tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:2px 10px;font-size:13px;margin:0 4px 6px 0}
-.tag i{width:9px;height:9px;border-radius:50%;flex:none}
-.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
-.step{background:var(--zone);border-radius:8px;padding:14px}
-.step h3{font-size:17px;margin-bottom:6px}
-.step p{margin:0;font-size:14px;color:var(--mute)}
-.step b{display:block;font-family:"Space Grotesk",sans-serif;font-size:26px;color:var(--ink);margin-top:8px;line-height:1.1}
-.step small{font-size:12px;color:var(--mute)}
-.step.agent{background:var(--cobalt)}.step.agent h3,.step.agent p,.step.agent small,.step.agent b{color:#fff}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-.tile{border:1px solid var(--line);border-radius:8px;padding:14px}
-.tile b{display:block;font-family:"Space Grotesk",sans-serif;font-size:34px;line-height:1.05}
-.tile span{font-size:14px}
-.tile .note{margin-top:6px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px}
-.card{border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px}
-.card h3{font-size:19px}
-.card ol{margin:0;padding-inline-start:20px;font-size:14px}
-.card .q{font-size:13px;color:var(--mute)}
-.card .go{margin-top:auto;align-self:start}
-.bars .row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 7em;gap:8px;align-items:center;font-size:13px;margin:4px 0}
-.bars .bar{height:14px;background:var(--zone);border-radius:3px;overflow:hidden}
-.bars .bar i{display:block;height:100%;background:var(--cobalt)}
-.bars .row.slice .bar i{background:var(--ok)}
-.bars .row.repo .bar i{background:var(--mute)}
-.bars .num{text-align:end;font-variant-numeric:tabular-nums}
-.two{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px}
-.tasks{display:flex;flex-direction:column;gap:6px}
-.tasks button{overflow-wrap:anywhere;text-align:start;background:var(--zone);border:2px solid transparent;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px}
-.tasks button[aria-pressed=true]{border-color:var(--cobalt)}
-.tasks button b{display:block;font-size:13px;color:var(--mute);font-weight:600}
-.pipe .st{border-inline-start:3px solid var(--cobalt);padding:0 0 18px 18px;position:relative}
-.pipe .st::before{content:"";position:absolute;left:-9px;top:2px;width:15px;height:15px;border-radius:50%;background:var(--bg);border:3px solid var(--cobalt)}
-.pipe .st:last-child{border-color:transparent}
-.pipe h3{font-size:16px;margin-bottom:4px}
-.fact{display:inline-flex;align-items:center;gap:4px;font-size:13px;border-radius:14px;padding:2px 10px;margin:0 4px 4px 0;border:1px solid}
-.fact.y{color:var(--ok);border-color:var(--ok)}.fact.n{color:var(--bad);border-color:var(--bad)}
-.ring{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-top:14px}
-.ring section{background:var(--zone);border-radius:8px;padding:12px}
-.ring h3{font-size:15px;margin-bottom:8px}
-.ring h3 span{color:var(--mute);font-weight:500}
-.ring ul{list-style:none;margin:0;padding:0;font-size:14px}
-.ring li{padding:3px 0}
-.ring li>span:first-child{margin-inline-end:6px}
-.ring li small{color:var(--mute);font-size:12px}
-.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
-.controls>div{min-width:min(100%,240px)}
-.callout{border-inline-start:4px solid var(--cobalt);background:var(--zone);padding:12px 14px;border-radius:0 8px 8px 0;margin-top:14px;font-size:15px}
-.heat td.c{text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
-.svc{display:inline-block;font-size:12.5px;padding:2px 8px;border-radius:12px;margin:0 4px 4px 0;border:1px solid var(--line)}
-.svc.entry{font-weight:700;border-width:2px}
-#explore{grid-template-columns:300px minmax(0,1fr) 320px;height:100%}
-#explore aside{background:var(--zone);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
-#explore aside h2{font-size:17px;margin-bottom:6px}
-#explore select{width:100%}
-#cy{position:relative;min-height:420px;border-inline:1px solid var(--line)}
-.cbar{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;z-index:2;pointer-events:none}
-.cbar>*{pointer-events:auto}
-.cbar input{width:min(240px,100%)}
-#tip{position:absolute;bottom:10px;left:10px;font-size:12px;color:var(--mute);background:var(--bg);padding:2px 8px;border-radius:4px;z-index:2}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:0 10px;min-height:32px;font-size:13px;cursor:pointer}
-.chip i{width:10px;height:10px;border-radius:50%;flex:none}
-.chip[aria-pressed=false]{opacity:.45}
-.chip b{font-weight:500;color:var(--mute)}
-.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:13px}
-.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
-.rel h3{font:600 13px Inter,sans-serif;color:var(--mute);margin:12px 0 4px}
-.rel ul{list-style:none;margin:0;padding:0;font-size:14px}
-.rel li{display:flex;gap:6px;align-items:baseline;padding:2px 0}
-.rel li i{width:8px;height:8px;border-radius:50%;flex:none}
-.title{font-size:21px;margin:4px 0 8px}
-@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}#explore.on{display:block;height:auto}#cy{height:65vh;border:0}#explore aside{overflow:visible}body{display:block}.view.on{overflow:visible}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,4vw)}
+header{background:var(--top);color:var(--topink);position:sticky;top:0;z-index:5}
+.bar{display:flex;align-items:center;gap:16px;padding-top:12px;flex-wrap:wrap}
+.brand{font:800 20px "Inter Tight",sans-serif;display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{flex:none}
+.seg{display:inline-flex;background:rgba(0,0,0,.18);border-radius:999px;padding:3px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:999px;min-height:40px;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--topink);color:var(--top)}
+nav{display:flex;gap:4px;overflow-x:auto;padding:10px 0 0;scrollbar-width:none}
+nav a{flex:none;color:var(--topink);text-decoration:none;padding:10px 14px 12px;font-weight:600;font-size:15px;opacity:.75;border-bottom:3px solid transparent}
+nav a[aria-current=page]{opacity:1;border-color:var(--coral)}
+nav a:hover{opacity:1}
+main section{display:none}main section.on{display:block}
+.hero{background:var(--top);color:#fff;padding:28px 0 36px}
+.hero h1,.hero h2{color:#fff}
+.lead{color:var(--mute);max-width:62ch;margin:8px 0 0}
+.hero .lead{color:var(--lime);opacity:.85}
+.band{padding-top:28px;padding-bottom:28px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-top:24px;border-top:1px solid rgba(230,245,200,.3)}
+.figs div{padding:14px 16px 0 0}
+.figs b{display:block;font:800 clamp(28px,3.4vw,40px)/1.05 "Inter Tight",sans-serif}
+.figs span{font-size:14px;opacity:.85}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:14px;min-height:34px;line-height:1.2}
+button.chip:hover{border-color:var(--ink)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip i{width:10px;height:10px;border-radius:50%;flex:none;background:var(--c,var(--base))}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:18px 0}
+.ctl label{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
+select{min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+.sw{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.sw button{border:0;background:var(--bg);padding:0 14px;min-height:42px;font-size:15px;font-weight:500}
+.sw button+button{border-left:1px solid var(--line)}
+.sw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media(max-width:900px){.split{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border-radius:16px;padding:20px}
+.panel h3{font-size:22px;line-height:1.15}
+.kind{font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center;color:var(--mute)}
+.kind i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.def{color:var(--mute);font-size:15px;margin:8px 0 0}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:12px;margin:16px 0}
+.nums b{display:block;font:800 30px/1 "Inter Tight",sans-serif}
+.nums span{font-size:13px;color:var(--mute)}
+.sub{font-size:13px;color:var(--mute);margin:16px 0 6px;font-weight:600}
+.btn{border:0;background:var(--top);color:var(--topink);border-radius:10px;min-height:44px;padding:0 16px;font-weight:600}
+.mapbox{position:relative;min-width:760px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:56px;position:relative;z-index:1}
+.col h3{font-size:15px;margin-bottom:10px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.col h3 span{color:var(--mute);font-weight:500;font-size:13px}
+.pill{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-bottom:6px;background:color-mix(in srgb,var(--hc,transparent) calc(var(--h,0)*100%),var(--bg));font-size:14px;min-height:38px;transition:opacity .15s}
+.pill i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.pill em{margin-left:auto;font-style:normal;font-weight:700;font-size:13px}
+.pill.sel{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.dim .pill:not(.on){opacity:.28}
+.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.wires path{fill:none;stroke:var(--line);stroke-width:1.5}
+.dim .wires path{opacity:.25}.dim .wires path.on{opacity:1;stroke:var(--ink);stroke-width:2}
+.layers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:28px}
+@media(max-width:700px){.layers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.layer{border-top:6px solid var(--c);padding-top:10px;color:inherit;text-decoration:none}
+.layer b{font:800 34px/1 "Inter Tight",sans-serif;display:block}
+.layer span{font-size:15px;color:var(--lime);font-weight:600}
+.layer small{display:block;font-size:13px;opacity:.75;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.tile{display:block;text-decoration:none;color:inherit;background:var(--card);border-radius:16px;padding:18px 20px 20px}
+.tile:hover{background:var(--card2)}
+.tile .k{font-size:14px;color:var(--mute);font-weight:600}
+.tile b{display:block;font:800 40px/1.05 "Inter Tight",sans-serif;margin:8px 0 4px;color:var(--ink)}
+.tile p{margin:0;font-size:15px}
+.tile svg{display:block;margin-top:14px;width:100%;height:46px}
+.radial{width:100%;height:520px;display:block}
+.radial text{font:13px Inter,sans-serif;fill:var(--ink)}
+.radial .ring{fill:none;stroke:var(--line);stroke-dasharray:3 5}
+.radial .lk{stroke:var(--mute);stroke-width:1.4;opacity:.55;fill:none}
+.radial .lk.async{stroke-dasharray:5 4}
+.radial g.n{cursor:pointer}
+.feat{display:flex;flex-wrap:wrap;gap:8px}
+.feat span{border-radius:10px;padding:8px 12px;font-size:14px;border:1px solid var(--line);color:var(--mute)}
+.feat span.hit{background:var(--intent);color:#fff;border-color:var(--intent);font-weight:600}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;counter-reset:s}
+.step{background:var(--card);border-radius:16px;padding:16px;position:relative}
+.step h3{font-size:16px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.step h3::before{counter-increment:s;content:counter(s);width:28px;height:28px;border-radius:50%;background:var(--top);color:var(--topink);display:grid;place-items:center;font-size:14px;flex:none}
+.step .chips{gap:6px}
+.node{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:5px 10px;font-size:14px;background:var(--bg);border:1px solid var(--line)}
+.node i{width:9px;height:9px;border-radius:50%;background:var(--c);flex:none}
+.node.new{border:2px dashed var(--coral)}
+.node.entry{border-color:var(--ink);font-weight:600}
+.tick{color:var(--good);font-weight:700}
+.cross{color:var(--coral);font-weight:700}
+pre{background:var(--card);border-radius:12px;padding:14px;overflow-x:auto;font:13.5px/1.5 ui-monospace,Menlo,monospace;margin:0}
+.copy{float:right;border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:36px;padding:0 12px;font-size:14px}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(90px,170px) minmax(0,1fr) 64px;gap:12px;align-items:center;font-size:14px}
+.row .t{height:22px;background:var(--card);border-radius:4px;position:relative;overflow:hidden;display:flex}
+.row .t s{display:block;height:100%;text-decoration:none;border-right:2px solid var(--bg)}
+.row .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.row.click{cursor:pointer}
+.row.click:hover .t{outline:2px solid var(--ink)}
+.timeline{display:flex;gap:4px;margin:18px 0 6px;flex-wrap:wrap}
+.timeline button{border:0;border-radius:10px;padding:10px 12px;text-align:left;min-height:64px;background:var(--card);flex:var(--w) 1 120px}
+.timeline button[aria-pressed=true]{background:var(--coral);color:#fff}
+.timeline b{display:block;font-size:15px}.timeline small{font-size:13px;opacity:.85}
+.flow{position:relative;min-width:720px}
+.flow .cols{grid-template-columns:200px minmax(0,1fr) minmax(0,1.3fr)}
+.rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.rule{background:var(--card);border-radius:16px;padding:18px}
+.rule .big{font-size:40px;font-weight:800;line-height:1}
+.rule .chain{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:12px 0;font-size:13px}
+.rule .chain .a{color:var(--mute)}
+.rule .res{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;font-weight:600;font-size:13px}
+.rule .res .eq{color:var(--coral);font-size:20px}
+.rule ul{margin:0;padding:0;list-style:none;font-size:14px}
+.rule li{padding:4px 0;border-top:1px solid var(--line)}
+.schema{width:100%;display:block}
+.schema text{font-family:Inter,sans-serif;fill:var(--ink)}
+.schema .e{stroke:var(--mute);stroke-width:1.5;fill:none}
+.schema .e.inf{stroke-dasharray:5 5}
+.schema .el{font-size:14px;fill:var(--mute)}
+.schema g.c{cursor:pointer}
+.schema g.c rect.b{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+.schema g.c.sel rect.b{stroke:var(--ink);stroke-width:3}
+.slots div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.slots small{grid-column:1/-1;color:var(--mute);font-size:13px}
+.req{font-size:12px;font-weight:700;color:var(--coral)}
+.stack{display:flex;height:14px;border-radius:4px;overflow:hidden;margin:6px 0}
+.stack s{text-decoration:none;border-right:2px solid var(--bg)}
+.dumb{display:grid;gap:4px}
+.dumb .r{display:grid;grid-template-columns:minmax(90px,200px) minmax(60px,1fr) auto;gap:12px;align-items:center;font-size:14px;min-height:36px}
+.dumb .tr{position:relative;height:28px}
+.dumb .tr::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--line)}
+.dumb .seg2{position:absolute;top:50%;height:4px;margin-top:-2px;background:var(--ink);opacity:.25}
+.dumb .dot{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid var(--bg)}
+.dumb .dot.a{background:var(--mute)}.dumb .dot.b{background:var(--coral)}
+.key{display:flex;gap:16px;font-size:14px;color:var(--mute);flex-wrap:wrap;margin:8px 0 12px}
+.key span{display:inline-flex;align-items:center;gap:6px}.key i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:28px}
+.facts{display:flex;gap:6px;flex-wrap:wrap}
+.facts span{font-size:13px;padding:4px 8px;border-radius:6px;background:var(--good);color:#fff}
+.facts span.no{background:transparent;color:var(--coral);border:1.5px solid var(--coral)}
+.caveat{font-size:14px;color:var(--mute);border-left:3px solid var(--coral);padding-left:12px;margin:16px 0 0;max-width:80ch}
+.hero .caveat{color:var(--lime)}
+.empty{padding:48px 0;text-align:center}
+.empty h2{margin:0 auto}
+.empty p{color:var(--mute)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:8px;font-size:13px;max-width:300px;z-index:20;display:none}
+.prs{margin:0;padding:0;list-style:none;font-size:14px;max-height:420px;overflow:auto}
+.prs li{padding:7px 0;border-top:1px solid var(--line);display:flex;gap:8px}
+.prs a{color:inherit;font-weight:600;flex:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>Product graph explorer</h1>
-  <nav id="tabs" aria-label="Views">
-    <a href="#value">How it helps</a><a href="#agent">Agent run</a><a href="#paired">With vs without</a><a href="#blast">Blast radius</a><a href="#feature">Add a feature</a><a href="#map">Signals map</a><a href="#explore">Explore</a>
-  </nav>
-  <div class="seg" id="proj" role="group" aria-label="Product"></div>
-</header>
-
-<div class="view" id="value"><div class="wrap">
-  <p class="lead">A 164-token answer to a question whose code runs to 67,000 tokens.</p>
-  <p class="sub">The product graph joins what the product does (features, capabilities), the code that does it (services, modules, dependencies, owners, changes) and what production saw (incidents, error rates). A coding agent asks it first, gets a small cited slice, and reads code only where the slice points. Pilot on the OpenTelemetry Demo 3.2.0, with eShop as a second product.</p>
-  <div class="flow" id="flow"></div>
-  <h2 class="sec">What the pilot measured</h2>
-  <p class="sec"><span class="badge m">measured</span> means a real run produced the number. <span class="badge p">pending</span> waits on the paired cost test, which needs an Anthropic API key in the cloud environment.</p>
-  <div class="tiles" id="tiles"></div>
-  <h2 class="sec">Context an agent gets, per task</h2>
-  <p class="sec">For each paired-run task: the graph slice the agent receives, against the source code of the services that slice names, and the whole source tree. Sizes are characters ÷ 4. The bars use a log scale, or the slice would not show.</p>
-  <div id="sizes"></div>
-  <h2 class="sec">Ways it adds value</h2>
-  <p class="sec">Each card is a job someone does every week, the question the graph answers for it, and a view that shows the answer from the pilot data.</p>
-  <div class="cards" id="cards"></div>
-  <h2 class="sec">What it lets us infer</h2>
-  <p class="sec">Findings the graph produced that nobody wrote down beforehand.</p>
-  <div class="cards" id="infer"></div>
-</div></div>
-
-<div class="view" id="agent"><div class="wrap">
-  <p class="lead">One task, end to end.</p>
-  <p class="sub">The six tasks from the paired cost test, replayed through the graph. The routing step shows the query each task should go to, the same answer key the routing eval uses. The small model's own routing accuracy is still pending.</p>
-  <div class="two"><div class="tasks" id="tasklist"></div><div id="run"></div></div>
-</div></div>
-
-<div class="view" id="paired"><div class="wrap">
-  <p id="plead" class="lead"></p>
-  <p class="sub">Each of the six tasks was given to two coding agents with the same model and prompt. One worked from the repository only. The other could also ask the graph. Each answer was graded against the facts the task needs.</p>
-  <div class="tiles" id="ptiles"></div>
-  <h2 class="sec">Task by task</h2>
-  <p class="sec">Grey is the repository-only agent, green is the agent with the graph. Time is wall-clock seconds.</p>
-  <div id="ptable"></div>
-  <h2 class="sec">Reading these numbers</h2>
-  <div class="cards" id="pread"></div>
-</div></div>
-
-<div class="view" id="blast"><div class="wrap">
-  <p class="lead">What breaks if I change this?</p>
-  <p class="sub">Pick a service. The graph walks who calls it, directly and through others, who consumes what it publishes, which capabilities and features sit on top, who must review, what changed there last release, and what production saw.</p>
-  <div class="controls"><div><label class="f" for="bsvc">Service to change</label><select id="bsvc"></select></div></div>
-  <div id="bout"></div>
-</div></div>
-
-<div class="view" id="feature"><div class="wrap">
-  <p class="lead">Before you build a feature, read its brief.</p>
-  <p class="sub">Pick the capability the new feature extends. The brief is what an agent gets before writing code: where the work starts, which services and languages it touches, who reviews it, how stable it is today, and how the other product does the same thing.</p>
-  <div class="controls"><div><label class="f" for="fcap">Capability</label><select id="fcap"></select></div></div>
-  <div id="fout"></div>
-</div></div>
-
-<div class="view" id="map"><div class="wrap">
-  <p class="lead">Features, the services behind them, and what production saw.</p>
-  <p class="sub">Each row is a user-facing feature. Cells show its failure rate in each window of the recorded run. Services are tinted by their error spans in the window you pick, with the entry service in bold.</p>
-  <div class="controls"><div><label class="f" for="mwin">Window for service errors</label><select id="mwin"></select></div></div>
-  <div id="mout"></div>
-</div></div>
-
-<main class="view" id="explore">
-  <aside>
-    <section>
-      <h2>Ask a question</h2>
-      <label class="f" for="q">Question</label><select id="q"></select>
-      <label class="f" for="b">Asked about</label><select id="b"></select>
-      <div id="ans"></div>
-    </section>
-    <section>
-      <h2>Show</h2>
-      <div class="chips" id="types"></div>
-      <label class="f" for="colour">Colour nodes by</label>
-      <select id="colour"><option value="t">Type</option><option value="o">How it is known (origin)</option></select>
-      <div class="chips" id="origins" style="margin-top:8px"></div>
-      <p class="note">Border: solid from code, dashed from a manifest, double from a person, dotted from a model.</p>
-    </section>
-  </aside>
-  <div id="cy">
-    <div class="cbar">
-      <input type="search" id="find" list="names" placeholder="Find a node" aria-label="Find a node">
-      <datalist id="names"></datalist>
-      <button class="btn" id="fit">Fit</button><button class="btn" id="reset">Reset view</button><button class="btn" id="clear" hidden>Clear highlight</button>
-    </div>
-    <div id="tip">Loading graph…</div>
+ <div class="wrap">
+  <div class="bar">
+   <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M6 8H22M6 8L14 21M22 8L14 21" stroke="#e6f5c8" stroke-width="2" fill="none"/><circle cx="6" cy="8" r="4" fill="#338ced"/><circle cx="22" cy="8" r="4" fill="#e76624"/><circle cx="14" cy="21" r="4" fill="#ff6f59"/></svg>Product graph</div>
+   <div class="seg" id="proj" role="group" aria-label="Product"></div>
   </div>
-  <aside id="right"><div id="detail"><p class="empty">Select a node to see what it is, how it is known, and what it connects to.</p></div></aside>
+  <nav id="nav" aria-label="Views"></nav>
+ </div>
+</header>
+<main>
+ <section id="v-overview"></section>
+ <section id="v-map"></section>
+ <section id="v-blast"></section>
+ <section id="v-feature"></section>
+ <section id="v-incidents"></section>
+ <section id="v-changes"></section>
+ <section id="v-infer"></section>
+ <section id="v-ontology"></section>
+ <section id="v-value"></section>
 </main>
-
+<div id="tip" role="tooltip"></div>
 <script src="data.js"></script>
-<script src="cytoscape.min.js"></script>
 <script>
 {
 const D = window.PG_DATA;
-const $ = s => document.querySelector(s);
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fmt = n => Number(n).toLocaleString('en');
-const pc = r => r === null || r === undefined ? '–' : (r > 0 && r < .1 ? (100 * r).toFixed(1) : Math.round(100 * r)) + '%';
-const TYPE_COL = {Product:'#0b0d14',Feature:'#1240e0',Capability:'#4f7cff',CapabilityConcept:'#7a3cf0',Service:'#00a37a',Module:'#7fb89f',IntegrationEvent:'#e08a00',Topic:'#e08a00',Owner:'#a05a2c',Ownership:'#c79a6d',Release:'#5a6072',Change:'#9aa2b8',Incident:'#e0115f',Signal:'#ff7aa8'};
-const ORIGIN_COL = {parser:'#00a37a',manifest:'#1240e0',person:'#7a3cf0',model:'#e08a00'};
-const ORIGIN_BORDER = {parser:'solid',manifest:'dashed',person:'double',model:'dotted'};
-const VIEWS = {'otel-demo':'OTel Demo', eshop:'eShop', both:'Both'};
-const node = Object.fromEntries(D.nodes.map(n => [n.id, n]));
-const edgesOf = {};
-D.edges.forEach((e, i) => { e.i = 'e' + i; (edgesOf[e.s] ||= []).push(e); (edgesOf[e.t] ||= []).push(e); });
-const origin = n => n.a.origin || 'parser';
-const out = (id, p) => (edgesOf[id] || []).filter(e => e.s === id && e.p === p).map(e => node[e.t]).filter(Boolean);
-const inn = (id, p) => (edgesOf[id] || []).filter(e => e.t === id && e.p === p).map(e => node[e.s]).filter(Boolean);
-const inE = (id, p) => (edgesOf[id] || []).filter(e => e.t === id && e.p === p);
-const uniq = a => [...new Map(a.map(n => [n.id, n])).values()];
-const nlink = n => `<button class="link" data-n="${esc(n.id)}">${esc(n.l)}</button>`;
-const ofType = (t, g) => D.nodes.filter(n => n.t === t && (g === 'both' || n.g.includes(g)));
-const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-const runs = D.agent.runs, A = D.agent;
-let view = 'otel-demo';
-const proj = () => view === 'both' ? 'otel-demo' : view;
+const uniq = a => [...new Set(a)];
+const N = new Map(D.nodes.map(n => [n.id, n]));
+const LAYER = t => (D.ontology[t] || {}).layer || 'base';
+const col = t => `var(--${LAYER(t)})`;
+const VIEWS = [
+  ['overview', 'Overview'], ['map', 'Product map'], ['blast', 'Blast radius'], ['feature', 'Add a feature'],
+  ['incidents', 'Incidents'], ['changes', 'Changes'], ['infer', 'Inferences'], ['ontology', 'Ontology'], ['value', 'With vs without'],
+];
+const PLURAL = {Capability: 'Capabilities'};
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const TYPE_NAME = {Feature: 'Feature', Capability: 'Capability', Service: 'Service', Module: 'Module', CapabilityConcept: 'Shared concept', IntegrationEvent: 'Integration event', Topic: 'Kafka topic', Owner: 'Owner', Ownership: 'Ownership rule', Change: 'Change', Release: 'Release', Incident: 'Incident', Signal: 'Signal', Product: 'Product', Dependency: 'Dependency'};
+const store = {get(k, d) { try { return localStorage.getItem(k) ?? d } catch (e) { return d } }, set(k, v) { try { localStorage.setItem(k, v) } catch (e) {} }};
+let P = store.get('pg-project', 'otel-demo'); if (!D.projects[P]) P = 'otel-demo';
+const S = {sel: null, heat: 'layer', blast: null, dir: 'up', startup: false, concept: null, inc: null, kinds: null, chSel: null, cls: 'Capability'};
 
-const sig = {};
-D.nodes.filter(n => n.t === 'Signal').forEach(n => {
-  const m = n.id.match(/signal\/([^/]+)\/(feature|service)\//); if (!m) return;
-  const target = out(n.id, 'tagged to')[0]; if (!target) return;
-  (sig[target.id] ||= {})[m[1]] = {c: +n.a.count || 0, of: +n.a.out_of || 0};
+/* graph index, one per project */
+const cache = {};
+function G(p = P) {
+  if (cache[p]) return cache[p];
+  const es = D.edges.filter(e => e.g === p), out = new Map(), inn = new Map();
+  const add = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v) };
+  for (const e of es) { add(out, e.s, e); add(inn, e.t, e) }
+  const nodes = D.nodes.filter(n => n.g.includes(p));
+  const of = t => nodes.filter(n => n.t === t);
+  const O = (id, pr) => (out.get(id) || []).filter(e => e.p === pr).map(e => e.t);
+  const I = (id, pr) => (inn.get(id) || []).filter(e => e.p === pr).map(e => e.s);
+  const g = {p, es, out, inn, nodes, of, O, I};
+  g.feats = of('Feature'); g.caps = of('Capability'); g.svcs = of('Service'); g.mods = of('Module');
+  g.capSvcs = c => O(c, 'implemented by');
+  g.entry = c => O(c, 'entry service')[0];
+  g.featCaps = f => O(f, 'delivers');
+  g.featSvcs = f => uniq(g.featCaps(f).flatMap(g.capSvcs));
+  g.svcFeats = s => g.feats.filter(f => g.featSvcs(f.id).includes(s)).map(f => f.id);
+  g.svcCaps = s => I(s, 'implemented by');
+  g.svcMods = s => O(s, 'built from');
+  g.modSvcs = m => I(m, 'built from');
+  g.changes = of('Change');
+  g.releases = of('Release').sort((a, b) => String(b.a.tag).localeCompare(String(a.a.tag), 'en', {numeric: true}));
+  g.chRel = c => O(c, 'in release')[0];
+  g.chSvcs = c => uniq(O(c, 'touches').flatMap(g.modSvcs));
+  g.svcChanges = new Map();
+  for (const c of g.changes) for (const s of g.chSvcs(c.id)) { if (!g.svcChanges.has(s)) g.svcChanges.set(s, []); g.svcChanges.get(s).push(c) }
+  g.featChanges = f => uniq(g.featSvcs(f).flatMap(s => g.svcChanges.get(s) || []));
+  g.deps = (id, dir) => ((dir === 'up' ? inn : out).get(id) || []).filter(e => e.p === 'depends on');
+  g.events = [...of('Topic'), ...of('IntegrationEvent')].map(t => ({n: t, pubs: O(t.id, 'published by'), subs: [...O(t.id, 'consumed by'), ...O(t.id, 'subscribed by')]}));
+  g.ownerships = of('Ownership').map(o => ({n: o, pat: String(o.a.path_pattern), prec: o.a.precedence || 0, owners: O(o.id, 'owned by')}));
+  g.ownersOf = path => {
+    const m = g.ownerships.filter(o => o.pat === '*' || (path || '').startsWith(o.pat.replace(/\*+$/, '').replace(/\/$/, '') + '/'));
+    if (!m.length) return [];
+    const top = Math.max(...m.map(o => o.prec));
+    return uniq(m.filter(o => o.prec === top).flatMap(o => o.owners));
+  };
+  g.incidents = of('Incident');
+  g.signals = of('Signal').map(s => ({n: s, t: O(s.id, 'tagged to')[0], inc: O(s.id, 'part of incident')[0] || null}));
+  cache[p] = g; return g;
+}
+const L = id => N.get(id)?.l ?? String(id).split('/').pop();
+const short = id => String(id).split('/').pop();
+const hasConcept = (p, k) => D.edges.some(e => e.g === p && e.p === 'concept' && e.t === k);
+
+/* shared bits */
+const tip = $('#tip');
+document.addEventListener('pointermove', e => {
+  const t = e.target.closest?.('[data-tip]');
+  if (!t || !t.dataset.tip) { tip.style.display = 'none'; return }
+  tip.textContent = t.dataset.tip; tip.style.display = 'block';
+  tip.style.left = Math.max(8, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)) + 'px';
+  tip.style.top = (e.clientY + 16) + 'px';
 });
-const WIN = D.windows.map(w => w.name);
-const rate = (id, w) => { const s = sig[id] && sig[id][w]; return s && s.of ? s.c / s.of : null; };
-const logw = v => v ? (100 * Math.log10(v) / Math.log10(A.repo_tokens)).toFixed(1) : 0;
-const bar = (k, lab, v) => `<div class="row ${k}"><span>${lab}</span><div class="bar"><i style="width:${logw(v)}%"></i></div><span class="num">${fmt(v)}</span></div>`;
+const kind = t => `<span class="kind" style="--c:${col(t)}"><i></i>${esc(TYPE_NAME[t] || t)}</span>`;
+const nodeChip = id => `<button class="chip" data-go="${esc(id)}" style="--c:${col(N.get(id)?.t)}"><i></i>${esc(L(id))}</button>`;
+const empty = msg => `<div class="wrap empty"><h2>${esc(msg)}</h2><p>The pilot recorded these for the OTel Demo only.</p><button class="btn" data-proj="otel-demo">Show the OTel Demo</button></div>`;
+function wires(box, svg, pairs) {
+  const br = box.getBoundingClientRect(); let h = '';
+  for (const [a, b, cls] of pairs) {
+    const ea = box.querySelector(`[data-id="${CSS.escape(a)}"]`), eb = box.querySelector(`[data-id="${CSS.escape(b)}"]`);
+    if (!ea || !eb) continue;
+    const ra = ea.getBoundingClientRect(), rb = eb.getBoundingClientRect();
+    const x1 = ra.right - br.left, y1 = ra.top + ra.height / 2 - br.top, x2 = rb.left - br.left, y2 = rb.top + rb.height / 2 - br.top, m = (x1 + x2) / 2;
+    h += `<path class="${cls || ''}" d="M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}"/>`;
+  }
+  svg.innerHTML = h;
+}
 
-/* ---------- How it helps ---------- */
-function drawValue() {
-  const deps = D.edges.filter(e => e.p === 'depends on'), depsParser = deps.filter(e => (e.a || {}).origin === 'parser').length;
-  const facts = runs.flatMap(r => Object.values(r.required)), got = facts.filter(Boolean).length;
-  const sl = runs.map(r => r.slice_tokens), t1 = runs[0], t1code = sum(t1.services);
-  const flow = [
-    ['Sources', 'Code read with Tree-sitter, compose and Aspire manifests, CODEOWNERS, git history, product files written by people, OTLP traces.', fmt(A.repo_tokens), 'tokens of source in the OTel Demo'],
-    ['Graph', 'Extracted, merged and checked against the SHACL shapes of the core ontology. Every node and edge says how it is known.', fmt(D.nodes.length), `nodes and ${fmt(D.edges.length)} edges across both products`],
-    ['Router', 'A small model reads the list of questions and names, and picks one question with its parameters. A checker rejects any name not in the graph.', fmt(A.menu_tokens), 'tokens in, per question'],
-    ['Query', 'A fixed SPARQL competency question runs on Oxigraph. No model writes the query, so the answer is exact and repeatable.', String(D.questions.length), 'competency questions'],
-    ['Slice', 'The answer rows, with what each rests on (code, manifest or person), go to the coding agent.', `${Math.min(...sl)}–${Math.max(...sl)}`, 'tokens per answer'],
-    ['Agent', 'The coding agent starts from the slice and opens only the files it points to.', `${got}/${facts.length}`, 'facts the tasks need, already in their slices']
+/* derived metrics */
+function paired() {
+  const runs = (D.paired[0] || {runs: []}).runs, by = {};
+  for (const r of runs) (by[r.task] ||= {})[r.arm] = r;
+  const sum = (arm, k) => runs.filter(r => r.arm === arm).reduce((a, r) => a + Number(r[k]), 0);
+  return {runs, by, tasks: Object.keys(by), model: D.paired[0]?.model, sum};
+}
+function radius(g, center, dir, startup) {
+  const nb = id => {
+    const r = g.deps(id, dir).filter(e => startup || e.a.dependency_kind !== 'startup_order').map(e => ({id: dir === 'up' ? e.s : e.t, kind: e.a.dependency_kind}));
+    for (const ev of g.events) {
+      if (dir === 'up' && ev.pubs.includes(id)) r.push(...ev.subs.map(s => ({id: s, kind: 'event', via: ev.n.l})));
+      if (dir === 'down' && ev.subs.includes(id)) r.push(...ev.pubs.map(s => ({id: s, kind: 'event', via: ev.n.l})));
+    }
+    return r.filter(x => x.id !== id);
+  };
+  const dist = new Map([[center, 0]]), parent = new Map(), q = [center];
+  while (q.length) { const x = q.shift(); for (const y of nb(x)) if (!dist.has(y.id)) { dist.set(y.id, dist.get(x) + 1); parent.set(y.id, {from: x, kind: y.kind, via: y.via}); q.push(y.id) } }
+  const svcs = [...dist.keys()];
+  const caps = uniq(svcs.flatMap(g.svcCaps));
+  const feats = g.feats.filter(f => g.featCaps(f.id).some(c => caps.includes(c))).map(f => f.id);
+  const owners = uniq(svcs.flatMap(s => g.ownersOf(N.get(s)?.a.path || '')));
+  return {dist, parent, svcs, caps, feats, owners};
+}
+function excessOf(g, s) {
+  const base = g.signals.find(b => !b.inc && b.t === s.t);
+  const rate = base && base.n.a.out_of ? base.n.a.count / base.n.a.out_of : 0;
+  return Math.round(s.n.a.count - rate * (s.n.a.out_of || 0));
+}
+function topExcess(g) {
+  let best = null;
+  for (const s of g.signals) if (s.inc && N.get(s.t)?.t === 'Feature') { const x = excessOf(g, s); if (!best || x > best.excess) best = {excess: x, feature: L(s.t), incident: short(s.inc)} }
+  return best;
+}
+
+const R = {};
+
+/* overview */
+R.overview = el => {
+  const g = G(), pr = paired(), ag = D.agent;
+  const cnt = t => g.of(t).length;
+  const layers = [
+    ['intent', 'Intent', 'map', cnt('Feature') + cnt('Capability'), `${cnt('Feature')} features · ${cnt('Capability')} capabilities`],
+    ['code', 'Code', 'map', cnt('Service') + cnt('Module') + cnt('Topic') + cnt('IntegrationEvent'), `${cnt('Service')} services · ${cnt('Module')} modules · ${g.es.filter(e => e.p === 'depends on').length} dependencies`],
+    ['ownership', 'Ownership', 'ontology', cnt('Owner') + cnt('Ownership'), `${cnt('Owner')} owners · ${cnt('Ownership')} rules`],
+    ['change', 'Change', 'changes', cnt('Change') + cnt('Release'), `${cnt('Change')} changes · ${cnt('Release')} releases`],
+    ['signals', 'Signals', 'incidents', cnt('Signal') + cnt('Incident'), `${cnt('Signal')} signals · ${cnt('Incident')} incidents`],
   ];
-  $('#flow').innerHTML = flow.map(([h, p, b, s], i) => `<div class="step${i === 5 ? ' agent' : ''}"><h3>${i + 1}. ${h}</h3><p>${p}</p><b>${b}</b><small>${s}</small></div>`).join('');
+  const maxSlice = Math.max(...ag.runs.map(r => r.slice_tokens));
+  const tSec = [pr.sum('repo', 'seconds'), pr.sum('graph', 'seconds')];
+  let big = null;
+  for (const s of g.svcs.filter(x => x.a.service_kind === 'application')) { const r = radius(g, s.id, 'up', false); if (!big || r.feats.length * 100 + r.svcs.length > big.r.feats.length * 100 + big.r.svcs.length) big = {s, r} }
+  const concepts = D.nodes.filter(n => n.t === 'CapabilityConcept');
+  const shared = concepts.filter(n => Object.keys(D.projects).every(p => hasConcept(p, n.id)));
+  const inc = g.incidents.length ? topExcess(g) : null;
+  const rel = g.releases[0];
+  const relCh = rel ? g.changes.filter(c => g.chRel(c.id) === rel.id) : [];
+  const inferred = inferRules(g).reduce((a, r) => a + r.n, 0);
   const tiles = [
-    ['m', '6 of 6', 'pilot questions answered from the graph', '19 tests pin every answer, each worked out by hand first'],
-    ['m', `${got} of ${facts.length}`, 'facts each task needs, present in its slice', 'the miss: the payment-flag task does not get the service that reads the flag'],
-    ['m', `${Math.round(t1code / t1.slice_tokens)}×`, 'less to read for "who takes part in placing an order"', `${t1.slice_tokens} tokens of slice against ${fmt(t1code)} tokens of code in the nine services it names`],
-    ['m', pc(depsParser / deps.length), 'of service dependencies found in code', `${deps.length - depsParser} more come only from deploy manifests, and are marked as such`],
-    ['m', pc(rate('otel-demo:feature/place-order', 'payment-50')), 'of checkouts failed when payment failed half the time', 'and no other feature moved off its own baseline'],
-    ['m', '2', 'products answering one cross-product question', 'place order: checkout (Go) in OTel Demo, ordering-api (C#) in eShop'],
-    ['p', '?', 'routing accuracy of the small model', '13 routing cases are written; running them needs the API key'],
-    ['m', '6 / 6', 'tasks right with and without the graph, 15% faster with it', 'one subagent run per task per arm; see With vs without']
+    ['blast', 'Blast radius', big ? plural(big.r.svcs.length - 1, 'service') : '—', big ? `stop working if ${big.s.l} breaks, reaching ${big.r.feats.length} of ${g.feats.length} features` : ''],
+    ['feature', 'Add a feature', `${shared.length} of ${concepts.length}`, 'shared capabilities already built in both products, ready to reuse'],
+    ['incidents', 'Incidents', inc ? `+${fmt(inc.excess)}` : '—', inc ? `failed ${inc.feature} requests above baseline in ${inc.incident}` : 'No incidents recorded for this product'],
+    ['changes', 'Changes', relCh.length ? fmt(relCh.length) : '—', relCh.length ? `changes in ${rel.l}, each traced to the features it touches` : 'No release history recorded for this product'],
+    ['infer', 'Inferences', fmt(inferred), 'links the graph derives that nobody wrote down'],
+    ['value', 'With vs without', `${Math.round((1 - tSec[1] / tSec[0]) * 100)}% faster`, `same ${pr.sum('graph', 'correct')}/${pr.tasks.length} correct answers with the graph as without`],
   ];
-  $('#tiles').innerHTML = tiles.map(([k, b, s, n]) => `<div class="tile"><span class="badge ${k}">${k === 'm' ? 'measured' : 'pending'}</span><b>${b}</b><span>${s}</span><div class="note">${n}</div></div>`).join('');
-  $('#sizes').innerHTML = `<div class="bars">${runs.map(r => {
-    const code = sum(r.services);
-    return `<h3 style="font-size:15px;margin:16px 0 4px">${esc(r.prompt)} <span class="note">(${esc(r.q)})</span></h3>` + bar('slice', 'Graph slice', r.slice_tokens)
-      + (code ? bar('', 'Code it names', code) : `<div class="row"><span>Code it names</span><span class="note" style="grid-column:span 2">${r.q === 'CQ-06' ? 'The answer names people, not services. Without the graph the agent searches the CODEOWNERS files.' : 'The answer names features from telemetry. Without the graph the agent needs the traces and a map from routes to features.'}</span></div>`)
-      + bar('', 'Whole source tree', A.repo_tokens);
-  }).join('')}</div><p class="note">Measured on the 3.2.0 checkout. Generated code, fixtures and vendored folders are left out of the code sizes.</p>`;
-  const cards = [
-    ['Work out the blast radius of a change', 'What calls this service, directly or through others, what consumes its events, and which features stop working?', ['Walk callers backwards along dependencies', 'Add consumers of what it publishes', 'Lift to capabilities and features', 'Add reviewers, recent changes and live errors'], 'blast', 'See blast radius'],
-    ['Add a feature', 'Where does the work start, what will it touch, who reviews it, and how does the other product do it?', ['Pick the capability it extends', 'Read the entry service and participants', 'Check owners, recent churn and current error rate', 'Compare with the same capability in eShop'], 'feature', 'Read a feature brief'],
-    ['Triage an incident', 'A flag is on and errors are up. Which features did users feel, and which service caused it?', ['Join the flag to the services that read it', 'Tag traces to features by route', 'Compare each feature to its own baseline'], 'map', 'See the signals map'],
-    ['Route a review', 'Who must approve a change to this path, and is that a real owner or the fallback?', ['Match the path to ownership rules', 'Take the most specific rule', 'Say plainly when only the fallback applies'], 'agent:T3-ad-owner', 'Replay the owner task'],
-    ['Write release notes', 'What changed behind a feature between two releases, leaving out dependency bumps?', ['Feature to capability to services to modules', 'Changes touching those modules in the release', 'Classify by commit kind'], 'agent:T6-checkout-changes', 'Replay the changes task'],
-    ['Plan across products', 'How does each product implement the same capability, and in which language?', ['Map each product capability to a shared concept', 'Ask once across both graphs'], 'explore:CQ-07', 'Ask across products']
-  ];
-  $('#cards').innerHTML = cards.map(([h, q, steps, g, lab]) => `<div class="card"><h3>${h}</h3><div class="q">${q}</div><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol><button class="btn pri go" data-go="${g}">${lab}</button></div>`).join('');
-  const cartSvc = (sig['otel-demo:service/cart'] || {})['cart25-pay10'];
-  const manifestOnly = deps.filter(e => (e.a || {}).origin === 'manifest' && e.g === 'otel-demo').map(e => `${node[e.s].l} → ${node[e.t].l}`);
-  const infer = [
-    ['The cart flag breaks checkout, not the cart', `With cartFailure at 25%, Shopping cart failed ${pc(rate('otel-demo:feature/manage-cart', 'cart25-pay10'))} of its traces while the cart service logged ${cartSvc ? cartSvc.c : 0} error spans. The flag only breaks EmptyCart, which only checkout calls. I predicted the opposite. The graph got it right because it counts errors on each feature's own traces.`],
-    ['Some features are broken all the time', `Shopping assistant failed ${pc(rate('otel-demo:feature/answer-shoppers', 'baseline'))} of traces even in the baseline, because its agent is not deployed in this run. Ranking by raw errors would put it first in every incident. The graph ranks by the rise over each feature's own baseline instead.`],
-    ['Some dependencies are not in the code', `${manifestOnly.length} OTel Demo dependencies come only from deploy files, such as ${manifestOnly.slice(0, 3).map(esc).join(', ')}. The graph keeps them and labels them, so config wiring is never mistaken for a code call.`],
-    ['Ownership is mostly a fallback', 'Only the ad service has named owners. Every other path falls back to the demo-approvers group, and the graph says so instead of guessing.'],
-    ['Two products share most of their capabilities', 'Each of eShop\'s six capabilities maps onto a shared concept that OTel Demo also uses, except sign-in, so one question works across both.'],
-    ['Project words that could become core words', 'The ontology check flags "message" and "published by" in eShop as candidates for the shared ontology, so the next product does not reinvent them.']
-  ];
-  $('#infer').innerHTML = infer.map(([h, p]) => `<div class="card"><h3>${h}</h3><div style="font-size:15px">${p}</div></div>`).join('');
-}
-
-/* ---------- Agent run ---------- */
-let task = runs[0].id;
-function drawAgent() {
-  $('#tasklist').innerHTML = runs.map(r => `<button data-task="${esc(r.id)}" aria-pressed="${r.id === task}"><b>${esc(r.id.split('-')[0])}</b>${esc(r.prompt)}</button>`).join('');
-  const r = runs.find(x => x.id === task), q = D.questions.find(x => x.id === r.q), code = sum(r.services);
-  const ok = Object.values(r.required).filter(Boolean).length, n = Object.keys(r.required).length;
-  const ans = D.answers.find(a => a.q === r.q && a.g === 'otel-demo' && JSON.stringify(a.b) === JSON.stringify(r.b));
-  const prov = ans ? ans.hits.map(id => node[id]).filter(Boolean) : [];
-  $('#run').innerHTML = `<div class="pipe">
-    <div class="st"><h3>1. The task, in plain words</h3><div style="font-size:18px">${esc(r.prompt)}</div></div>
-    <div class="st"><h3>2. Routing <span class="badge p">model accuracy pending</span></h3>
-      <div>The small model reads ${fmt(A.menu_tokens)} tokens (the questions and the directory of names) and should choose <b>${esc(r.q)}</b>: ${esc(q.title)}</div>
-      <div style="margin-top:6px">${Object.entries(r.b).map(([k, v]) => `<span class="tag">${esc(k)} = ${esc(v)}</span>`).join('')}</div>
-      <p class="note">A checker accepts the choice only if every name is in the graph. Rejected twice, it goes to the large model.</p></div>
-    <div class="st"><h3>3. Query <span class="badge m">exact</span></h3><details><summary>Show the bound SPARQL</summary><pre>${esc(r.sparql)}</pre></details></div>
-    <div class="st"><h3>4. Slice handed to the agent: ${fmt(r.slice_tokens)} tokens</h3><pre>${esc(r.slice)}</pre>
-      ${prov.length ? `<div class="note" style="margin-bottom:4px">Nodes behind it, and how each is known:</div>${prov.map(p => `<span class="tag"><i style="background:${ORIGIN_COL[origin(p)]}"></i>${nlink(p)} <small class="note">${esc(p.t)} · ${esc(origin(p))}</small></span>`).join('')}` : ''}</div>
-    <div class="st"><h3>5. Does the slice hold what the task needs? ${ok} of ${n}</h3>
-      ${Object.entries(r.required).map(([f, y]) => `<span class="fact ${y ? 'y' : 'n'}">${y ? '✓' : '✗'} ${esc(f)}</span>`).join('')}
-      ${ok < n ? '<p class="note">A gap to close: the incident question returns features, not the service that reads the flag. Adding that column to CQ-03 fixes it.</p>' : ''}</div>
-    <div class="st"><h3>6. What the agent would otherwise read</h3><div class="bars">${bar('slice', 'Slice', r.slice_tokens)}${code ? bar('', 'Code it names', code) : ''}${bar('', 'Whole source', A.repo_tokens)}</div>
-      ${code ? `<div class="scroll"><table style="margin-top:8px"><thead><tr><th>Service</th><th>Tokens of code</th></tr></thead><tbody>${Object.entries(r.services).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<tr><td>${esc(s)}</td><td>${fmt(v)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-      <p class="note">Input size only. Whether an agent with the slice finishes faster and cheaper is what the paired cost test measures, once the API key is set.</p></div>
-  </div>`;
-}
-$('#tasklist').addEventListener('click', ev => { const b = ev.target.closest('[data-task]'); if (b) { task = b.dataset.task; drawAgent(); } });
-
-/* ---------- With vs without ---------- */
-function drawPaired() {
-  const P = (D.paired || [])[0];
-  if (!P) { $('#plead').textContent = 'No paired runs recorded yet.'; return; }
-  const arm = a => P.runs.filter(r => r.arm === a), tot = (a, k) => arm(a).reduce((s, r) => s + r[k], 0);
-  const ch = k => { const a = tot('repo', k), b = tot('graph', k); return {a, b, d: (b - a) / a}; };
-  const T = ch('seconds'), K = ch('tokens'), C = ch('tool_calls');
-  const ok = a => arm(a).filter(r => r.correct).length;
-  const sgn = d => (d < 0 ? '' : '+') + Math.round(d * 1000) / 10 + '%';
-  $('#plead').textContent = `Same answers, ${Math.round(-T.d * 100)}% less time, about the same tokens.`;
-  $('#ptiles').innerHTML = [
-    ['m', `${ok('graph')} / ${ok('repo')}`, 'tasks fully correct, with the graph and without', 'every required fact in the final answer'],
-    ['m', sgn(T.d), 'wall-clock time with the graph', `${Math.round(T.b)} s against ${Math.round(T.a)} s over six tasks`],
-    ['m', sgn(K.d), 'total tokens with the graph', `${fmt(K.b)} against ${fmt(K.a)}, most of it a fixed prompt every run pays`],
-    ['m', `${C.b} vs ${C.a}`, 'tool calls, with and without', 'the biggest gap was the product-catalog callers task: 7 against 10'],
-    ['p', '?', 'billed dollars per successful task', 'needs the API key: pg/harness.py, five runs per task per arm']
-  ].map(([k, b, s, n]) => `<div class="tile"><span class="badge ${k}">${k === 'm' ? 'measured' : 'pending'}</span><b>${b}</b><span>${s}</span><div class="note">${n}</div></div>`).join('');
-  const tasks = [...new Set(P.runs.map(r => r.task))];
-  const maxS = Math.max(...P.runs.map(r => r.seconds)), maxC = Math.max(...P.runs.map(r => r.tool_calls));
-  const row = (k, lab, v, max, unit) => `<div class="row ${k}"><span>${lab}</span><div class="bar"><i style="width:${(100 * v / max).toFixed(1)}%"></i></div><span class="num">${unit(v)}</span></div>`;
-  $('#ptable').innerHTML = `<div class="bars">${tasks.map(t => {
-    const r = P.runs.find(x => x.task === t && x.arm === 'repo'), g = P.runs.find(x => x.task === t && x.arm === 'graph');
-    const run = runs.find(x => x.id === t);
-    return `<h3 style="font-size:15px;margin:18px 0 4px">${esc(run ? run.prompt : t)}</h3>
-      ${row('repo', 'Repo only: time', r.seconds, maxS, v => v.toFixed(1) + ' s')}${row('slice', 'With graph: time', g.seconds, maxS, v => v.toFixed(1) + ' s')}
-      ${row('repo', 'Repo only: tool calls', r.tool_calls, maxC, v => v)}${row('slice', 'With graph: tool calls', g.tool_calls, maxC, v => v)}
-      <div class="note">Tokens ${fmt(r.tokens)} without, ${fmt(g.tokens)} with (${sgn((g.tokens - r.tokens) / r.tokens)}). Correct: ${r.correct ? 'yes' : 'no'} without, ${g.correct ? 'yes' : 'no'} with.${g.note ? ' With the graph: ' + esc(g.note) + '.' : ''}${r.note ? ' Without: ' + esc(r.note) + '.' : ''}</div>`;
-  }).join('')}</div>`;
-  $('#pread').innerHTML = [
-    ['Why the token gap is small', 'Every agent run carries the same large fixed prompt (its tools and instructions), which is most of the roughly 58,000 tokens each run used. The graph only changes the part spent reading the repository, and on these questions that part was small either way.'],
-    ['Why both arms were right', 'The OTel Demo is small, well named and ships its own AGENTS.md and CLAUDE.md, and these six questions each need one or two hops. A strong model finds the answer with a few greps. The graph agents also chose to confirm answers in the code, which the prompt allowed.'],
-    ['Where the graph already helped', 'The callers of product-catalog: 29 s and 7 tool calls with the graph, 42 s and 10 without. The graph flagged the agent service as a startup-order link from a manifest, so the agent ruled it out at once instead of tracing it.'],
-    ['What would show a bigger difference', 'Questions with more hops or with knowledge that is not in the code: blast radius across services and events, incidents joined to features from telemetry, questions across two products, or a much larger repository. The graph also needs a flag question; T4 had to fall back to the code.'],
-    ['How these were measured', `${esc(P.model)}, one run per task per arm, run as subagents of this session on ${esc(P.date)}. Tokens, tool calls and time come from the agent harness. This is not the billed cost test, which repeats each run five times and prices it.`]
-  ].map(([h, p]) => `<div class="card"><h3>${h}</h3><div style="font-size:15px">${p}</div></div>`).join('');
-}
-
-/* ---------- Shared helpers ---------- */
-const moduleOf = s => s && s.id ? out(s.id, 'built from')[0] : null;
-function owners(s) {
-  const m = moduleOf(s); if (!m || typeof m.a.path !== 'string') return null;
-  const a = D.answers.find(x => x.q === 'CQ-06' && x.g === s.g[0] && x.b.path === m.a.path + '/');
-  if (!a) return null;
-  const ix = k => a.cols.indexOf(k);
-  return a.rows.filter(r => r[ix('wins')]).map(r => ({who: r[ix('owner')], fallback: r[ix('fallback')], pattern: r[ix('pattern')]}));
-}
-function changes(s) {
-  const m = moduleOf(s); if (!m) return [];
-  return inn(m.id, 'touches').filter(c => c.t === 'Change' && (c.a.change_kind === 'feature' || c.a.change_kind === 'fix'));
-}
-const capsOf = s => inn(s.id, 'implemented by').concat(inn(s.id, 'entry service'));
-const featsOf = c => inn(c.id, 'delivers');
-const sec = (h, items, empty) => `<section><h3>${h} <span>${items.length}</span></h3><ul>${items.join('') || `<li class="empty">${empty}</li>`}</ul></section>`;
-const li = (n, extra = '') => `<li><span style="color:${TYPE_COL[n.t]}">●</span>${nlink(n)}${extra ? ` <small>${extra}</small>` : ''}</li>`;
-
-/* ---------- Blast radius ---------- */
-function blastOptions() {
-  const svcs = ofType('Service', proj()).filter(s => inE(s.id, 'depends on').length || capsOf(s).length).sort((a, b) => a.l.localeCompare(b.l));
-  const keep = $('#bsvc').value;
-  $('#bsvc').innerHTML = svcs.map(s => `<option value="${esc(s.id)}">${esc(s.l)}</option>`).join('');
-  $('#bsvc').value = svcs.some(s => s.id === keep) ? keep : (svcs.find(s => /product-catalog|catalog-api/.test(s.id)) || svcs[0]).id;
-  drawBlast();
-}
-function drawBlast() {
-  const s = node[$('#bsvc').value]; if (!s) return;
-  const direct = inE(s.id, 'depends on').map(e => ({n: node[e.s], e}));
-  const seen = new Set([s.id, ...direct.map(d => d.n.id)]), indirect = [];
-  let frontier = direct.map(d => d.n);
-  for (let depth = 2; depth <= 4 && frontier.length; depth++) {
-    const next = [];
-    frontier.forEach(f => inE(f.id, 'depends on').forEach(e => { const x = node[e.s]; if (!seen.has(x.id)) { seen.add(x.id); next.push(x); indirect.push({n: x, via: f}); } }));
-    frontier = next;
+  el.innerHTML = `
+  <div class="hero"><div class="wrap">
+    <h1>Every answer from a slice of at most ${fmt(maxSlice)} tokens, not ${fmt(ag.repo_tokens)} tokens of code</h1>
+    <p class="lead">One graph joins what ${esc(D.projects[P])} is for, how it is built, who owns it, what changed and what broke.</p>
+    <div class="layers">${layers.map(([k, n, v, c, d]) => `<a href="#${v}" class="layer" style="--c:var(--${k})"><b>${fmt(c)}</b><span>${n}</span><small>${esc(d)}</small></a>`).join('')}</div>
+    <div class="figs">
+      <div><b>${pr.sum('graph', 'correct')}/${pr.tasks.length}</b><span>agent tasks correct with the graph, and without</span></div>
+      <div><b>${fmt(Math.round(tSec[1]))}s</b><span>total time, vs ${fmt(Math.round(tSec[0]))}s reading code</span></div>
+      <div><b>${fmt(ag.graph_triples)}</b><span>facts in the OTel Demo graph</span></div>
+      <div><b>${fmt(ag.menu_tokens)}</b><span>tokens to route any question</span></div>
+    </div>
+  </div></div>
+  <div class="band"><div class="wrap">
+    <h2 style="margin-bottom:18px">What it does for you</h2>
+    <div class="tiles">${tiles.map(([v, k, b, p], i) => `<a class="tile" href="#${v}"><span class="k">${k}</span><b>${esc(b)}</b><p>${esc(p)}</p>${spark(i, g)}</a>`).join('')}</div>
+  </div></div>`;
+};
+function spark(i, g) {
+  const w = 260, h = 46;
+  const bars = (vals, c) => { const m = Math.max(1, ...vals); return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${vals.map((v, j) => `<rect x="${j * 18.5}" y="${h - v / m * h}" width="14" height="${v / m * h}" rx="3" fill="${c}"/>`).join('')}</svg>` };
+  if (i === 0) return bars(g.svcs.map(s => radius(g, s.id, 'up', false).svcs.length - 1).sort((a, b) => b - a).slice(0, 14), 'var(--code)');
+  if (i === 1) return bars(D.nodes.filter(n => n.t === 'CapabilityConcept').map(n => Object.keys(D.projects).filter(p => hasConcept(p, n.id)).length).sort((a, b) => b - a), 'var(--intent)');
+  if (i === 2 && g.incidents.length) return bars(g.signals.filter(s => s.inc && N.get(s.t)?.t === 'Service').map(s => s.n.a.count).sort((a, b) => b - a).slice(0, 14), 'var(--signals)');
+  if (i === 3 && g.changes.length) {
+    const k = {}; for (const c of g.changes) k[c.a.change_kind] = (k[c.a.change_kind] || 0) + 1;
+    let x = 0; const t = g.changes.length;
+    return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">${Object.entries(k).sort((a, b) => b[1] - a[1]).map(([kk, v]) => { const ww = v / t * w; const r = `<rect x="${x}" y="14" width="${Math.max(ww - 2, 1)}" height="18" fill="${KCOL[kk] || 'var(--base)'}"/>`; x += ww; return r }).join('')}</svg>`;
   }
-  const published = D.nodes.filter(n => (n.t === 'Topic' || n.t === 'IntegrationEvent') && out(n.id, 'published by').some(p => p.id === s.id));
-  const readersOf = t => out(t.id, 'consumed by').concat(out(t.id, 'subscribed by'));
-  const consumers = uniq(published.flatMap(readersOf)).filter(c => c.id !== s.id);
-  const hit = uniq([...direct.map(d => d.n), ...indirect.map(d => d.n), ...consumers]).filter(n => n.id !== s.id);
-  const caps = uniq(capsOf(s)), capsUp = uniq(hit.flatMap(capsOf)).filter(c => !caps.some(x => x.id === c.id));
-  const feats = uniq(caps.flatMap(featsOf)), featsUp = uniq(capsUp.flatMap(featsOf)).filter(f => !feats.some(x => x.id === f.id));
-  const own = owners(s), ch = changes(s), flags = [].concat(s.a.reads_flag || []);
-  const errs = sig[s.id] ? WIN.filter(w => sig[s.id][w]).map(w => `<li>${esc(w)}: ${sig[s.id][w].c} error spans</li>`) : [];
-  const nc = caps.length + capsUp.length, nf = feats.length + featsUp.length;
-  $('#bout').innerHTML = `
-    <div class="callout">Changing <b>${esc(s.l)}</b> reaches <b>${hit.length}</b> other service${hit.length === 1 ? '' : 's'}, <b>${nc}</b> capabilit${nc === 1 ? 'y' : 'ies'} and <b>${nf}</b> user-facing feature${nf === 1 ? '' : 's'}.
-    ${own ? `Review: ${own.map(o => esc(o.who)).join(', ')}${own.every(o => o.fallback) ? ' (fallback owners only)' : ''}.` : ''} ${ch.length ? `${ch.length} feature or fix change${ch.length > 1 ? 's' : ''} landed here last release.` : ''}</div>
-    <div class="ring">
-      ${sec('Direct callers', direct.map(d => li(d.n, esc([].concat(d.e.a.dependency_kind || []).join(', ') + ' · ' + (d.e.a.origin || '')))), 'Nothing calls it')}
-      ${sec('Indirect callers', indirect.map(d => li(d.n, 'via ' + esc(d.via.l))), 'None')}
-      ${sec('Consumers of what it publishes', consumers.map(c => li(c, published.filter(t => readersOf(t).some(x => x.id === c.id)).map(t => esc(t.l)).slice(0, 2).join(', '))), 'It publishes nothing')}
-      ${sec('Capabilities it carries', caps.map(c => li(c)), 'None directly')}
-      ${sec('Capabilities upstream', capsUp.map(c => li(c)), 'None')}
-      ${sec('Features users would feel', feats.map(f => li(f, 'direct')).concat(featsUp.map(f => li(f, 'through a caller'))), 'None')}
-      ${sec('Reviewers', (own || []).map(o => `<li>${esc(o.who)} <small>${o.fallback ? 'fallback' : esc(o.pattern)}</small></li>`), 'No ownership data for this product')}
-      ${sec('Changed last release', ch.slice(0, 8).map(c => li(c, esc(c.a.change_kind))), 'No feature or fix changes recorded')}
-      ${sec('Production', [...flags.map(f => `<li>reads flag <b>${esc(f)}</b></li>`), ...errs], 'No telemetry for this product')}
-    </div>
-    <p class="note">Worked out from the graph in your browser. Dependencies marked manifest come from deploy files, not code.</p>`;
+  if (i === 4) return bars(inferRules(g).map(r => r.n).sort((a, b) => b - a), 'var(--ink)');
+  if (i === 5) {
+    const pr = paired(), m = Math.max(...pr.runs.map(r => r.seconds)), sc = v => h - 5 - v / m * (h - 10);
+    return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${pr.tasks.map((t, j) => { const a = pr.by[t].repo.seconds, b = pr.by[t].graph.seconds, x = 20 + j * 44; return `<line x1="${x}" x2="${x}" y1="${sc(a)}" y2="${sc(b)}" stroke="var(--line)" stroke-width="3"/><circle cx="${x}" cy="${sc(a)}" r="5" fill="var(--mute)"/><circle cx="${x}" cy="${sc(b)}" r="5" fill="var(--coral)"/>` }).join('')}</svg>`;
+  }
+  return '';
 }
-$('#bsvc').addEventListener('change', drawBlast);
 
-/* ---------- Add a feature ---------- */
-function featureOptions() {
-  const caps = ofType('Capability', proj()).sort((a, b) => a.l.localeCompare(b.l)), keep = $('#fcap').value;
-  $('#fcap').innerHTML = caps.map(c => `<option value="${esc(c.id)}">${esc(c.l)}</option>`).join('');
-  $('#fcap').value = caps.some(c => c.id === keep) ? keep : (caps.find(c => /place-order/.test(c.id)) || caps[0]).id;
-  drawFeature();
+/* product map */
+const idx = (arr, pred) => { const i = arr.findIndex(pred); return i < 0 ? 999 : i };
+R.map = el => {
+  const g = G();
+  const feats = g.feats;
+  const caps = [...g.caps].sort((a, b) => idx(feats, f => g.featCaps(f.id).includes(a.id)) - idx(feats, f => g.featCaps(f.id).includes(b.id)));
+  const capPos = new Map(caps.map((c, i) => [c.id, i]));
+  const svcScore = s => { const cs = g.svcCaps(s.id); return cs.length ? cs.reduce((a, c) => a + capPos.get(c), 0) / cs.length : 999 };
+  const svcs = [...g.svcs].sort((a, b) => svcScore(a) - svcScore(b) || a.l.localeCompare(b.l));
+  const svcPos = new Map(svcs.map((s, i) => [s.id, i]));
+  const modScore = m => Math.min(999, ...g.modSvcs(m.id).map(s => svcPos.get(s) ?? 999));
+  const mods = [...g.mods].sort((a, b) => modScore(a) - modScore(b));
+  const inc = S.inc && N.get(S.inc)?.g.includes(P) ? S.inc : g.incidents[g.incidents.length - 1]?.id;
+  const rel = g.releases[0]?.id;
+  if (S.heat === 'changes' && !g.changes.length || S.heat === 'errors' && !g.incidents.length) S.heat = 'layer';
+  const heat = new Map();
+  if (S.heat === 'changes') {
+    const inRel = cs => cs.filter(c => g.chRel(c.id) === rel).length;
+    for (const s of svcs) heat.set(s.id, inRel(g.svcChanges.get(s.id) || []));
+    for (const f of feats) heat.set(f.id, inRel(g.featChanges(f.id)));
+    for (const c of caps) heat.set(c.id, inRel(uniq(g.capSvcs(c.id).flatMap(s => g.svcChanges.get(s) || []))));
+    for (const m of mods) heat.set(m.id, g.I(m.id, 'touches').filter(c => g.chRel(c) === rel).length);
+  } else if (S.heat === 'errors') {
+    for (const s of g.signals) if (s.inc === inc) heat.set(s.t, N.get(s.t)?.t === 'Feature' ? Math.max(0, excessOf(g, s)) : s.n.a.count);
+  }
+  const hmax = Math.max(1, ...heat.values()), hc = S.heat === 'changes' ? 'var(--change)' : 'var(--signals)';
+  const pill = n => { const v = heat.get(n.id); return `<button class="pill" data-id="${esc(n.id)}" style="--c:${col(n.t)};--hc:${hc};--h:${v ? (0.12 + 0.55 * v / hmax).toFixed(2) : 0}"><i></i><span>${esc(n.t === 'Module' ? n.l.replace(/^src\//, '') : n.l)}</span>${S.heat !== 'layer' && v ? `<em>${fmt(v)}</em>` : ''}</button>` };
+  const column = (t, list) => `<div class="col"><h3>${esc(PLURAL[t] || TYPE_NAME[t] + 's')} <span>${list.length}</span></h3>${list.map(pill).join('')}</div>`;
+  const heats = [['layer', 'Plain'], ...(g.changes.length ? [['changes', `Changes in ${L(rel)}`]] : []), ...(g.incidents.length ? [['errors', 'Errors in an incident']] : [])];
+  el.innerHTML = `<div class="wrap band">
+   <h2>Click anything to see what it connects to</h2>
+   <div class="ctl">${heats.length > 1 ? `<div class="sw" id="heat">${heats.map(([k, l]) => `<button aria-pressed="${S.heat === k}" data-h="${k}">${esc(l)}</button>`).join('')}</div>` : ''}
+   ${S.heat === 'errors' ? `<div class="sw" id="mapinc">${g.incidents.map(i => `<button aria-pressed="${i.id === inc}" data-i="${esc(i.id)}">${esc(short(i.id))}</button>`).join('')}</div>` : ''}</div>
+   <div class="split"><div class="scroll"><div class="mapbox" id="mapbox"><svg class="wires" id="mapw"></svg>
+     <div class="cols">${column('Feature', feats)}${column('Capability', caps)}${column('Service', svcs)}${column('Module', mods)}</div></div></div>
+     <aside class="panel" id="detail"></aside></div></div>`;
+  const pairs = [];
+  for (const f of feats) for (const c of g.featCaps(f.id)) pairs.push([f.id, c]);
+  for (const c of caps) for (const s of g.capSvcs(c.id)) pairs.push([c.id, s]);
+  for (const s of svcs) for (const m of g.svcMods(s.id)) pairs.push([s.id, m]);
+  const box = $('#mapbox', el), svg = $('#mapw', el);
+  const apply = () => {
+    let on = null;
+    if (S.sel && box.querySelector(`[data-id="${CSS.escape(S.sel)}"]`)) {
+      on = new Set([S.sel]);
+      const walk = fwd => { const seen = new Set([S.sel]), q = [S.sel]; while (q.length) { const x = q.shift(); for (const [a, b] of pairs) { const [from, to] = fwd ? [a, b] : [b, a]; if (from === x && !seen.has(to)) { seen.add(to); on.add(to); q.push(to) } } } };
+      walk(true); walk(false);
+    }
+    box.classList.toggle('dim', !!on);
+    box.querySelectorAll('.pill').forEach(p => { p.classList.toggle('on', !!on?.has(p.dataset.id)); p.classList.toggle('sel', p.dataset.id === S.sel) });
+    wires(box, svg, pairs.map(([a, b]) => [a, b, on && on.has(a) && on.has(b) ? 'on' : '']));
+    $('#detail', el).innerHTML = detail(g, S.sel && N.get(S.sel)?.g.includes(P) ? S.sel : null, on);
+  };
+  el._apply = apply;
+  box.addEventListener('click', e => { const p = e.target.closest('.pill'); if (!p) return; S.sel = S.sel === p.dataset.id ? null : p.dataset.id; apply() });
+  $('#heat', el)?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.heat = b.dataset.h; R.map(el) } });
+  $('#mapinc', el)?.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.inc = b.dataset.i; R.map(el) } });
+  apply();
+  const ro = new ResizeObserver(() => wires(box, svg, pairs.map(([a, b]) => [a, b, box.classList.contains('dim') && box.querySelector(`[data-id="${CSS.escape(a)}"]`)?.classList.contains('on') && box.querySelector(`[data-id="${CSS.escape(b)}"]`)?.classList.contains('on') ? 'on' : ''])));
+  ro.observe(box); el._ro = ro;
+};
+function detail(g, id, on) {
+  if (!id) {
+    const tries = [g.feats.find(f => /order/.test(f.id)), g.svcs.find(s => /payment/.test(s.id)), g.svcs.find(s => /catalog/.test(s.id))].filter(Boolean);
+    return `<h3>${esc(D.projects[P])}</h3><p class="def">Features people see, the capabilities behind them, the services that implement those, and the code that builds each service.</p>
+    <div class="nums"><div><b>${g.feats.length}</b><span>features</span></div><div><b>${g.caps.length}</b><span>capabilities</span></div><div><b>${g.svcs.length}</b><span>services</span></div><div><b>${g.mods.length}</b><span>modules</span></div></div>
+    <p class="sub">Try one</p><div class="chips">${tries.map(n => nodeChip(n.id)).join('')}</div>`;
+  }
+  const n = N.get(id), set = on ? [...on] : [];
+  const count = t => set.filter(x => N.get(x)?.t === t && x !== id).length;
+  const ev = Array.isArray(n.a.evidence) ? n.a.evidence[0] : n.a.evidence;
+  let extra = '';
+  if (n.t === 'Service') {
+    const up = uniq(g.deps(id, 'up').map(e => e.s)), down = uniq(g.deps(id, 'down').map(e => e.t));
+    const own = g.ownersOf(n.a.path || '');
+    const ch = g.svcChanges.get(id) || [];
+    extra = `${down.length ? `<p class="sub">Calls ${down.length}</p><div class="chips">${down.map(nodeChip).join('')}</div>` : ''}
+    ${up.length ? `<p class="sub">Called by ${up.length}</p><div class="chips">${up.map(nodeChip).join('')}</div>` : ''}
+    ${own.length ? `<p class="sub">Review by</p><div class="chips">${own.map(nodeChip).join('')}</div>` : ''}
+    ${n.a.reads_flag ? `<p class="sub">Reads flags</p><div class="chips">${[].concat(n.a.reads_flag).map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div>` : ''}
+    <p style="margin-top:18px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-blast="${esc(id)}">Blast radius</button>${ch.length ? `<button class="btn" data-chsel="${esc(id)}">${ch.length} changes</button>` : ''}</p>`;
+  } else if (n.t === 'Capability') {
+    const en = g.entry(id), cc = g.O(id, 'concept')[0];
+    extra = `${en ? `<p class="sub">Carried out by</p><div class="chips">${nodeChip(en)}</div>` : ''}${cc ? `<p class="sub">Shared concept</p><div class="chips">${nodeChip(cc)}</div>` : ''}`;
+  } else if (n.t === 'Feature') {
+    const ch = g.featChanges(id);
+    extra = ch.length ? `<p class="sub">Code changes behind it</p><div class="nums" style="margin-top:4px"><div><b>${ch.length}</b><span>all</span></div><div><b>${ch.filter(c => c.a.change_kind !== 'dependency').length}</b><span>excluding dependency bumps</span></div></div><button class="btn" data-chsel="${esc(id)}">See the pull requests</button>` : '';
+  } else if (n.t === 'Module') {
+    const own = g.ownersOf(n.a.path + '/');
+    extra = `<p class="sub">Path</p><code>${esc(n.a.path)}</code>${own.length ? `<p class="sub">Review by</p><div class="chips">${own.map(nodeChip).join('')}</div>` : ''}`;
+  }
+  const nums = [['Feature', 'features'], ['Capability', 'capabilities'], ['Service', 'services'], ['Module', 'modules']].filter(([t]) => t !== n.t).map(([t, l]) => `<div><b>${count(t)}</b><span>${l}</span></div>`).join('');
+  return `${kind(n.t)}<h3 style="margin-top:6px">${esc(n.l)}</h3><p class="def">${esc((D.ontology[n.t] || {}).d || '')}</p>
+  <div class="nums">${nums}</div>${extra}
+  <p class="sub">Known from</p><div class="chips"><span class="chip">${esc(n.a.origin || 'unknown')}</span>${ev ? `<code style="font-size:13px">${esc(ev)}</code>` : ''}</div>`;
 }
-function drawFeature() {
-  const c = node[$('#fcap').value]; if (!c) return;
-  const entry = out(c.id, 'entry service')[0], svcs = uniq([entry, ...out(c.id, 'implemented by')].filter(Boolean));
-  const langs = [...new Set(svcs.map(s => s.a.language).filter(Boolean))], feats = featsOf(c), concept = out(c.id, 'concept')[0];
-  const twins = concept ? inn(concept.id, 'concept').filter(x => x.id !== c.id) : [];
-  const own = uniq(svcs.flatMap(s => (owners(s) || []).map(o => ({id: o.who, ...o}))));
-  const churn = svcs.map(s => ({s, n: changes(s).length})).sort((a, b) => b.n - a.n);
-  const rows = feats.map(f => ({f, r: WIN.map(w => rate(f.id, w))}));
-  const em = moduleOf(entry);
-  const brief = [`Capability: ${c.l}`, `Entry service: ${entry ? entry.l + ' (' + (entry.a.language || '?') + ')' + (em ? ', code in ' + em.a.path : '') : 'unknown'}`,
-    `Services: ${svcs.map(s => s.l + (s.a.language ? ' (' + s.a.language + ')' : '')).join(', ')}`,
-    `Existing features: ${feats.map(f => f.l).join(', ') || 'none'}`,
-    `Reviewers: ${own.map(o => o.who + (o.fallback ? ' (fallback)' : '')).join(', ') || 'unknown'}`,
-    `Feature or fix changes last release: ${churn.filter(x => x.n).map(x => x.s.l + ' ' + x.n).join(', ') || 'none recorded'}`,
-    `Failure rate by window: ${rows.map(x => x.f.l + ' ' + WIN.map((w, i) => w + ' ' + pc(x.r[i])).join(', ')).join('; ') || 'no telemetry'}`,
-    `Same capability elsewhere: ${twins.map(t => D.projects[t.g[0]] + ' ' + t.l + (out(t.id, 'entry service')[0] ? ' via ' + out(t.id, 'entry service')[0].l : '')).join(', ') || 'none'}`].join('\n');
-  $('#fout').innerHTML = `
-    <div class="callout">A feature that extends <b>${esc(c.l)}</b> starts in <b>${entry ? esc(entry.l) : 'an unknown service'}</b>${entry && entry.a.language ? ` (${esc(entry.a.language)})` : ''} and touches ${svcs.length} service${svcs.length === 1 ? '' : 's'} in ${langs.length} language${langs.length === 1 ? '' : 's'}${twins.length ? `. ${twins.map(t => esc(D.projects[t.g[0]])).join(' and ')} already does the same thing` : ''}.</div>
-    <div class="ring">
-      ${sec('Where the work starts', entry ? [li(entry, 'entry · ' + esc(entry.a.language || '') + (em ? ' · code in ' + esc(em.a.path) : ''))] : [], 'No entry service recorded')}
-      ${sec('Services it touches', svcs.map(s => li(s, esc(s.a.language || s.a.service_kind || ''))), 'None')}
-      ${sec('Features already built on it', feats.map(f => li(f)), 'None')}
-      ${sec('Who reviews', own.map(o => `<li>${esc(o.who)} <small>${o.fallback ? 'fallback' : esc(o.pattern)}</small></li>`), 'No ownership data for this product')}
-      ${sec('Churn last release', churn.filter(x => x.n).map(x => li(x.s, x.n + ' feature or fix changes')), 'No change history for this product')}
-      ${sec('Health in the recorded run', rows.some(x => x.r.some(v => v !== null)) ? rows.map(x => li(x.f, WIN.map((w, i) => esc(w) + ' ' + pc(x.r[i])).join(' · '))).concat(svcs.filter(s => s.a.reads_flag).map(s => `<li><small>${esc(s.l)} reads flags: ${esc([].concat(s.a.reads_flag).join(', '))}</small></li>`)) : [], 'No telemetry for this product')}
-      ${sec('Same capability elsewhere', twins.map(t => { const e = out(t.id, 'entry service')[0]; return li(t, esc(D.projects[t.g[0]]) + (e ? ' · entry ' + esc(e.l) + ' (' + esc(e.a.language || '') + ')' : '')); }), 'No other product has it')}
-    </div>
-    <details style="margin-top:14px" open><summary>The brief as an agent receives it, about ${fmt(Math.round(brief.length / 4))} tokens</summary><pre>${esc(brief)}</pre></details>`;
-}
-$('#fcap').addEventListener('change', drawFeature);
 
-/* ---------- Signals map ---------- */
-$('#mwin').innerHTML = D.windows.map(w => `<option value="${esc(w.name)}">${esc(w.name)}${Object.keys(w.flags || {}).length ? ' (' + esc(Object.entries(w.flags).map(([k, v]) => k + ' ' + v).join(', ')) + ')' : ' (no flags)'}</option>`).join('');
-$('#mwin').value = 'payment-50';
-function heat(r, base) {
-  if (r === null) return '';
-  const d = Math.max(0, r - (base || 0));
-  return `background:color-mix(in srgb, var(--bad) ${Math.round(Math.min(1, d * 2) * 85)}%, var(--zone));${d > .3 ? 'color:#fff' : ''}`;
-}
-function drawMap() {
-  const g = proj(), w = $('#mwin').value, feats = ofType('Feature', g).sort((a, b) => a.l.localeCompare(b.l));
-  const hasSig = feats.some(f => sig[f.id]);
-  const svcErr = s => sig[s.id] && sig[s.id][w] ? sig[s.id][w].c : 0;
-  const maxErr = Math.max(1, ...ofType('Service', g).map(svcErr));
-  const traces = feats.reduce((a, f) => a + WIN.reduce((b, x) => b + (((sig[f.id] || {})[x]) || {of: 0}).of, 0), 0);
-  $('#mout').innerHTML = `${hasSig ? '' : '<div class="callout">No telemetry was recorded for this product, so the map shows structure only.</div>'}
-  <div class="scroll"><table class="heat" style="margin-top:12px"><thead><tr><th>Feature</th>${hasSig ? WIN.map(x => `<th style="text-align:center">${esc(x)}</th>`).join('') : ''}<th>Capability</th><th>Services (entry in bold, errors in ${esc(w)})</th></tr></thead><tbody>
-  ${feats.map(f => {
-    const caps = out(f.id, 'delivers'), base = rate(f.id, 'baseline');
-    const cells = hasSig ? WIN.map(x => { const r = rate(f.id, x), s = (sig[f.id] || {})[x]; return `<td class="c" style="${x === 'baseline' ? '' : heat(r, base)}" title="${s ? s.c + ' of ' + s.of + ' traces failed' : ''}">${pc(r)}</td>`; }).join('') : '';
-    const svc = caps.map(c => { const e = out(c.id, 'entry service')[0]; return uniq([e, ...out(c.id, 'implemented by')].filter(Boolean)).map(s => { const v = svcErr(s); return `<span class="svc${s === e ? ' entry' : ''}" style="${v ? `background:color-mix(in srgb, var(--bad) ${Math.round(20 + 55 * v / maxErr)}%, transparent)` : ''}" title="${v} error spans">${esc(s.l)}${v ? ' · ' + v : ''}</span>`; }).join(''); }).join('');
-    return `<tr><td>${nlink(f)}</td>${cells}<td>${caps.map(nlink).join(', ')}</td><td>${svc}</td></tr>`;
-  }).join('')}</tbody></table></div>
-  ${hasSig ? `<p class="note">Cell colour is the rise over the feature's own baseline, so the always-failing Shopping assistant stays pale. Hover a cell for counts. ${fmt(traces)} feature traces across the three windows.</p>` : ''}`;
-}
-$('#mwin').addEventListener('change', drawMap);
+/* blast radius */
+R.blast = el => {
+  const g = G();
+  const list = [...g.svcs].sort((a, b) => a.l.localeCompare(b.l));
+  if (!S.blast || !N.get(S.blast)?.g.includes(P)) S.blast = (list.find(s => /service\/(payment|ordering-api)$/.test(s.id)) || list[0]).id;
+  const r = radius(g, S.blast, S.dir, S.startup);
+  const flags = [].concat(N.get(S.blast).a.reads_flag || []);
+  const incs = g.incidents.filter(i => g.O(i.id, 'affects').includes(S.blast));
+  const observed = new Map();
+  for (const s of g.signals) if (incs.some(i => i.id === s.inc) && N.get(s.t)?.t === 'Service' && s.n.a.count > 0) observed.set(s.t, Math.max(observed.get(s.t) || 0, s.n.a.count));
+  const obsIn = [...observed.keys()].filter(x => r.dist.has(x)).length;
+  const showObs = observed.size && S.dir === 'up';
+  el.innerHTML = `<div class="wrap band">
+   <h2>${S.dir === 'up' ? `If ${esc(L(S.blast))} breaks, ${r.svcs.length - 1} services and ${r.feats.length} features feel it` : `${esc(L(S.blast))} needs ${r.svcs.length - 1} services to work`}</h2>
+   <div class="ctl"><label for="bsvc">Service</label><select id="bsvc">${list.map(s => `<option value="${esc(s.id)}" ${s.id === S.blast ? 'selected' : ''}>${esc(s.l)}</option>`).join('')}</select>
+   <div class="sw" id="bdir"><button data-d="up" aria-pressed="${S.dir === 'up'}">Who it breaks</button><button data-d="down" aria-pressed="${S.dir === 'down'}">What it needs</button></div>
+   <div class="sw" id="bst"><button data-s="0" aria-pressed="${!S.startup}">Runtime calls</button><button data-s="1" aria-pressed="${S.startup}">Plus startup order</button></div></div>
+   <div class="split"><div><svg class="radial" id="rad" role="img" aria-label="Services by distance from the chosen one"></svg>
+     <div class="key"><span style="--c:var(--coral)"><i></i>chosen service</span><span style="--c:var(--code)"><i></i>one ring per hop</span>${showObs ? `<span><i style="background:none;border:3px solid var(--signals)"></i>logged errors in a real incident</span>` : ''}<span>dashed line: through events</span></div></div>
+   <aside class="panel">
+     <div class="nums" style="margin-top:0"><div><b>${r.svcs.length - 1}</b><span>services</span></div><div><b>${r.caps.length}</b><span>capabilities</span></div><div><b>${r.feats.length}</b><span>features</span></div><div><b>${r.owners.length}</b><span>owners</span></div></div>
+     <p class="sub">Features people would notice</p><div class="feat">${g.feats.map(f => `<span class="${r.feats.includes(f.id) ? 'hit' : ''}">${esc(f.l)}</span>`).join('')}</div>
+     ${r.owners.length ? `<p class="sub">Tell</p><div class="chips">${r.owners.map(nodeChip).join('')}</div>` : ''}
+     ${showObs ? `<p class="sub">Checked against ${esc(incs.map(i => short(i.id)).join(', '))}</p><p style="margin:0;font-size:15px"><b style="font:800 26px 'Inter Tight',sans-serif">${obsIn} of ${observed.size}</b> services that logged errors sit inside the predicted radius.</p>
+       <div class="chips" style="margin-top:8px">${[...observed].sort((a, b) => b[1] - a[1]).map(([s, c]) => `<span class="chip" data-tip="${c} error spans"><span class="${r.dist.has(s) ? 'tick' : 'cross'}">${r.dist.has(s) ? '✓' : '✗'}</span>${esc(L(s))}</span>`).join('')}</div>` : ''}
+     ${flags.length ? `<p class="sub">Fault flags it reads</p><div class="chips">${flags.map(f => `<span class="chip">${esc(f)}</span>`).join('')}</div>` : ''}
+   </aside></div></div>`;
+  const svg = $('#rad', el);
+  const draw = () => {
+    const w = svg.clientWidth || 600, h = Math.round(Math.min(520, Math.max(380, w * 0.95))), cx = w / 2, cy = h / 2;
+    svg.style.height = h + 'px';
+    const hops = Math.max(1, ...r.dist.values()), Rm = Math.max(80, Math.min(w / 2 - 110, h / 2 - 40)), step = Rm / hops;
+    const pos = new Map([[S.blast, [cx, cy]]]), kids = new Map();
+    for (const [id, p] of r.parent) { if (!kids.has(p.from)) kids.set(p.from, []); kids.get(p.from).push(id) }
+    const leaves = id => (kids.get(id) || []).reduce((a, k) => a + leaves(k), 0) || 1;
+    // each node gets a slice of the circle sized by how many it reaches, so branches never cross
+    const place = (id, a0, a1) => {
+      let a = a0; const ks = (kids.get(id) || []).sort((x, y) => x.localeCompare(y)), tot = ks.reduce((t, k) => t + leaves(k), 0);
+      for (const k of ks) { const span = (a1 - a0) * leaves(k) / tot, mid = a + span / 2, d = r.dist.get(k) * step; pos.set(k, [cx + Math.cos(mid) * d, cy + Math.sin(mid) * d]); place(k, a, a + span); a += span }
+    };
+    place(S.blast, -Math.PI / 2 - Math.PI, Math.PI / 2);
+    let s = '';
+    for (let k = 1; k <= hops; k++) s += `<circle class="ring" cx="${cx}" cy="${cy}" r="${step * k}"/><text x="${cx}" y="${cy + step * k + 18}" text-anchor="middle" style="fill:var(--mute)">${k} hop${k > 1 ? 's' : ''}</text>`;
+    for (const [id, p] of r.parent) { const a = pos.get(p.from), b = pos.get(id); s += `<path class="lk ${p.kind === 'event' || p.kind === 'messaging' ? 'async' : ''}" d="M${a[0]},${a[1]}L${b[0]},${b[1]}"/>` }
+    for (const [id, [x, y]] of pos) {
+      const c = id === S.blast, rr = c ? 14 : 9, right = x >= cx - 1;
+      const t = c ? '' : `${r.dist.get(id)} hop${r.dist.get(id) > 1 ? 's' : ''} away, through ${r.parent.get(id).kind}${r.parent.get(id).via ? ' ' + r.parent.get(id).via : ''}${observed.has(id) ? `; ${observed.get(id)} error spans seen` : ''}`;
+      s += `<g class="n" data-b="${esc(id)}" data-tip="${esc(t)}">${observed.has(id) && showObs ? `<circle cx="${x}" cy="${y}" r="${rr + 5}" fill="none" stroke="var(--signals)" stroke-width="3"/>` : ''}<circle cx="${x}" cy="${y}" r="${rr}" fill="${c ? 'var(--coral)' : 'var(--code)'}" stroke="var(--bg)" stroke-width="2"/>
+      <text x="${c ? x : x + (right ? 16 : -16)}" y="${c ? y + 34 : y + 4}" text-anchor="${c ? 'middle' : right ? 'start' : 'end'}" style="${c ? 'font-weight:700;font-size:15px' : ''}">${esc(L(id))}</text></g>`;
+    }
+    if (r.svcs.length === 1) s += `<text x="${cx}" y="${cy + 64}" text-anchor="middle" style="fill:var(--mute)">${S.dir === 'up' ? 'Nothing depends on this service' : 'This service needs nothing else'}</text>`;
+    svg.innerHTML = s;
+  };
+  draw(); const ro = new ResizeObserver(draw); ro.observe(svg); el._ro = ro;
+  $('#bsvc', el).addEventListener('change', e => { S.blast = e.target.value; R.blast(el) });
+  $('#bdir', el).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.dir = b.dataset.d; R.blast(el) } });
+  $('#bst', el).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.startup = b.dataset.s === '1'; R.blast(el) } });
+  svg.addEventListener('click', e => { const n = e.target.closest('g.n'); if (n) { S.blast = n.dataset.b; R.blast(el) } });
+};
 
-/* ---------- Explore ---------- */
-const HIDDEN_START = new Set(['Change', 'Signal', 'Module']);
-let shownTypes = new Set(), shownOrigins = new Set(Object.keys(ORIGIN_COL)), colourBy = 't', shown = new Set(), selected = null, hits = null, cy = null;
-const inView = n => view === 'both' || n.g.includes(view);
-const edgeInView = e => view === 'both' || e.g === view;
-const visible = id => { const n = node[id]; return n && shown.has(id) && shownTypes.has(n.t) && shownOrigins.has(origin(n)); };
-function palette() {
-  const s = getComputedStyle(document.body), probe = document.createElement('i');
-  document.body.append(probe);
-  const read = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
-  const o = {ink: s.color, bg: s.backgroundColor, mute: read('--mute'), hit: read('--hit')};
-  probe.remove(); return o;
-}
-function styleGraph() {
-  if (!cy) return;
-  const p = palette();
-  cy.style([
-    {selector: 'node', style: {'background-color': 'data(col)', label: 'data(label)', color: p.ink, 'font-family': 'Inter, sans-serif', 'font-size': 11, 'text-valign': 'bottom', 'text-margin-y': 4, 'text-wrap': 'ellipsis', 'text-max-width': 120, width: 'data(size)', height: 'data(size)', 'border-width': 2, 'border-color': p.ink, 'border-style': 'data(border)', 'text-background-color': p.bg, 'text-background-opacity': .7, 'text-background-padding': 1}},
-    {selector: 'node[t="Change"], node[t="Signal"]', style: {'font-size': 9, 'text-max-width': 90}},
-    {selector: 'edge', style: {width: 1.2, 'line-color': p.mute, 'target-arrow-color': p.mute, 'target-arrow-shape': 'triangle', 'arrow-scale': .7, 'curve-style': 'bezier', opacity: .55, 'font-size': 9, color: p.ink, 'text-background-color': p.bg, 'text-background-opacity': .85, 'text-rotation': 'autorotate'}},
-    {selector: 'edge[p="depends on"]', style: {width: 2, 'line-color': '#00a37a', 'target-arrow-color': '#00a37a', opacity: .8}},
-    {selector: 'edge.near', style: {label: 'data(label)', opacity: 1, width: 2}},
-    {selector: 'node:selected', style: {'border-width': 4, 'border-color': '#1240e0', 'overlay-opacity': 0}},
-    {selector: '.dim', style: {opacity: .15}},
-    {selector: 'node.hit', style: {'border-width': 5, 'border-color': p.hit, opacity: 1, 'font-weight': 600}},
-    {selector: 'edge.hit', style: {'line-color': p.hit, 'target-arrow-color': p.hit, opacity: 1, width: 2.5}}
-  ]);
-}
-function nodeData(n) {
-  const deg = (edgesOf[n.id] || []).length;
-  return {id: n.id, label: n.l, t: n.t, col: colourBy === 't' ? (TYPE_COL[n.t] || '#888') : ORIGIN_COL[origin(n)], border: ORIGIN_BORDER[origin(n)], size: n.t === 'Product' ? 40 : n.t === 'Change' || n.t === 'Signal' ? 12 : Math.min(34, 16 + deg)};
-}
-function render(layout = true) {
-  if (!cy) return;
-  const want = new Set([...shown].filter(visible));
-  cy.batch(() => {
-    cy.nodes().forEach(el => { if (!want.has(el.id())) el.remove(); });
-    want.forEach(id => {
-      const el = cy.getElementById(id), d = nodeData(node[id]);
-      if (el.empty()) {
-        const anchor = (edgesOf[id] || []).map(e => cy.getElementById(e.s === id ? e.t : e.s)).find(x => x.nonempty());
-        cy.add({group: 'nodes', data: d, position: anchor ? {x: anchor.position('x') + Math.random() * 40 - 20, y: anchor.position('y') + Math.random() * 40 - 20} : undefined});
-      } else el.data(d);
-    });
-    const ids = new Set();
-    want.forEach(id => (edgesOf[id] || []).forEach(e => {
-      if (ids.has(e.i) || !edgeInView(e) || !want.has(e.s) || !want.has(e.t)) return;
-      ids.add(e.i);
-      if (cy.getElementById(e.i).empty()) {
-        const kind = e.a && e.a.dependency_kind ? ' · ' + [].concat(e.a.dependency_kind).join(', ') : '';
-        cy.add({group: 'edges', data: {id: e.i, source: e.s, target: e.t, p: e.p, label: e.p + kind}});
-      }
-    }));
-    cy.edges().forEach(el => { if (!ids.has(el.id())) el.remove(); });
+/* add a feature */
+R.feature = el => {
+  const concepts = D.nodes.filter(n => n.t === 'CapabilityConcept');
+  if (!S.concept) S.concept = 'core:capability/take-payment';
+  const per = Object.keys(D.projects).map(p => {
+    const g = G(p);
+    const cap = g.caps.find(c => g.O(c.id, 'concept').includes(S.concept));
+    if (!cap) return {p, g};
+    const svcs = g.capSvcs(cap.id), en = g.entry(cap.id);
+    const rad = uniq(svcs.flatMap(s => radius(g, s, 'up', false).svcs)).filter(x => !svcs.includes(x));
+    const owners = uniq(svcs.flatMap(s => g.ownersOf(N.get(s)?.a.path || '')));
+    const feats = g.feats.filter(f => g.featCaps(f.id).includes(cap.id));
+    return {p, g, cap, svcs, en, rad, owners, feats};
   });
-  if (layout) cy.layout({name: 'cose', animate: false, randomize: false, nodeRepulsion: () => 24000, idealEdgeLength: () => 90, gravity: 0.25, numIter: 1500, fit: true, padding: 40}).run();
-  mark();
-  $('#tip').textContent = `${cy.nodes().length} nodes · ${cy.edges().length} edges shown`;
-}
-function mark() {
-  if (!cy) return;
-  cy.elements().removeClass('dim hit near');
-  if (hits) {
-    cy.elements().addClass('dim');
-    const h = cy.collection(hits.map(id => cy.getElementById(id)).filter(x => x.nonempty()));
-    h.removeClass('dim').addClass('hit'); h.edgesWith(h).removeClass('dim').addClass('hit');
+  const here = per.find(x => x.p === P), other = per.find(x => x.p !== P);
+  const name = L(S.concept), slug = short(S.concept);
+  const req = t => (D.ontology[t].slots || []).filter(s => s.req).map(s => s.n);
+  const pre = P === 'otel-demo' ? 'otel' : P;
+  const yaml = here.cap
+    ? `features:\n- id: ${pre}:feature/new-${slug}\n  label: My new feature\n  origin: person\n  delivers:\n  - ${here.cap.id.replace(P + ':', pre + ':')}   # reuse: already built`
+    : `capabilities:\n- id: ${pre}:capability/${slug}\n  label: ${name}\n  origin: person\n  concept: ${S.concept}\n  implemented_by:          # required by the SHACL shape\n  - ${pre}:service/...\n  entry_service: ${pre}:service/...\nfeatures:\n- id: ${pre}:feature/new-${slug}\n  label: My new feature\n  origin: person\n  delivers:\n  - ${pre}:capability/${slug}`;
+  const svcChips = x => x.cap ? x.svcs.map(s => `<span class="node ${s === x.en ? 'entry' : ''}" style="--c:var(--code)" data-tip="${s === x.en ? 'carries it out' : 'takes part'}"><i></i>${esc(L(s))}</span>`).join('') : `<span class="node new" style="--c:var(--code)"><i></i>to build</span>`;
+  const ownStep = here.cap && here.owners.length ? here.owners.map(o => `<span class="node" style="--c:var(--ownership)"><i></i>${esc(L(o))}</span>`).join('') : `<span class="def">${here.g.ownerships.length ? 'Known once services are named' : 'No ownership file in this product yet'}</span>`;
+  el.innerHTML = `<div class="wrap band">
+   <h2>${here.cap ? `${esc(name)} already exists here, so a new feature reuses ${plural(here.svcs.length, 'service')}` : `${esc(name)} is new to ${esc(D.projects[P])}${other?.cap ? `; ${esc(D.projects[other.p])} shows how to build it` : ''}`}</h2>
+   <div class="ctl"><div class="chips" id="cpick">${concepts.map(c => { const has = per.filter(x => hasConcept(x.p, c.id)).length; return `<button class="chip" aria-pressed="${c.id === S.concept}" data-c="${esc(c.id)}" data-tip="built in ${has} of ${per.length} products">${esc(c.l)} <span aria-hidden="true" style="opacity:.6;letter-spacing:1px">${'●'.repeat(has)}${'○'.repeat(per.length - has)}</span></button>` }).join('')}</div></div>
+   <div class="steps">
+    <div class="step"><h3>Name it</h3><div class="chips"><span class="node new" style="--c:var(--intent)"><i></i>New feature</span></div><p class="def">A person adds it to <code>product.yaml</code>.</p></div>
+    <div class="step"><h3>Pick the capability</h3><div class="chips"><span class="node ${here.cap ? '' : 'new'}" style="--c:var(--intent)"><i></i>${esc(here.cap ? here.cap.l : name)}</span></div><p class="def">${here.cap ? (here.feats.length ? `Already delivers ${here.feats.map(f => esc(f.l)).join(', ')}.` : 'Built, but no feature uses it yet.') : 'A shared concept, not yet built here.'}</p></div>
+    <div class="step"><h3>Reuse services</h3><div class="chips">${svcChips(here)}</div>${!here.cap && other?.cap ? `<p class="sub">How ${esc(D.projects[other.p])} does it</p><div class="chips">${svcChips(other)}</div>` : ''}</div>
+    <div class="step"><h3>Retest dependents</h3><div class="chips">${here.cap ? (here.rad.length ? here.rad.map(s => `<span class="node" style="--c:var(--code)"><i></i>${esc(L(s))}</span>`).join('') : '<span class="def">None outside the capability</span>') : '<span class="def">Known once services are named</span>'}</div></div>
+    <div class="step"><h3>Ask for review</h3><div class="chips">${ownStep}</div></div>
+    <div class="step"><h3>Pass the shapes</h3>${[['Feature', req('Feature')], ['Capability', req('Capability')]].map(([t, rs]) => `<div style="font-size:14px;margin-bottom:6px"><b>${t}</b> needs ${rs.map(x => `<code>${esc(x)}</code>`).join(', ')}</div>`).join('')}<p class="def">SHACL rejects the build if either is missing.</p></div>
+    <div class="step"><h3>Rebuild</h3><div class="chips"><code>pg/build.py</code><code>pytest tests</code><code>pg/viz_export.py</code></div></div>
+   </div>
+   <div class="grid2" style="margin-top:28px">
+    <div><h3 style="margin-bottom:8px">The YAML you add</h3><pre><button class="copy" id="cp">Copy</button><code id="yml">${esc(yaml)}</code></pre></div>
+    <div><h3 style="margin-bottom:8px">The same capability in both products</h3>${per.map(x => `<div style="margin-bottom:14px"><div class="sub" style="margin-top:0">${esc(D.projects[x.p])}</div><div class="chips" style="align-items:center">${x.cap ? `<span class="node" style="--c:var(--intent)"><i></i>${esc(x.cap.l)}</span><span aria-hidden="true">→</span>${svcChips(x)}` : '<span class="def">not built</span>'}</div></div>`).join('')}</div>
+   </div></div>`;
+  $('#cpick', el).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.concept = b.dataset.c; R.feature(el) } });
+  $('#cp', el).addEventListener('click', async e => { try { await navigator.clipboard.writeText($('#yml', el).textContent); e.target.textContent = 'Copied' } catch (x) { e.target.textContent = 'Select and copy' } });
+};
+
+/* incidents */
+R.incidents = el => {
+  const g = G();
+  if (!g.incidents.length) { el.innerHTML = empty(`No incidents recorded for ${D.projects[P]}`); return }
+  if (!S.inc || !N.get(S.inc)?.g.includes(P)) S.inc = g.incidents[g.incidents.length - 1].id;
+  const win = D.windows, total = win.reduce((a, w) => a + (new Date(w.end) - new Date(w.start)), 0);
+  const flags = Object.entries(win.find(w => w.name === short(S.inc))?.flags || {});
+  const svcSig = g.signals.filter(s => s.inc === S.inc && N.get(s.t)?.t === 'Service').sort((a, b) => b.n.a.count - a.n.a.count);
+  const featSig = g.signals.filter(s => s.inc === S.inc && N.get(s.t)?.t === 'Feature').map(s => ({s, x: excessOf(g, s), base: g.signals.find(b => !b.inc && b.t === s.t)})).sort((a, b) => b.x - a.x || b.s.n.a.count / (b.s.n.a.out_of || 1) - a.s.n.a.count / (a.s.n.a.out_of || 1));
+  const smax = Math.max(1, ...svcSig.map(s => s.n.a.count));
+  const top = featSig[0];
+  const flagSvc = f => g.svcs.filter(s => [].concat(s.a.reads_flag || []).includes(f)).map(s => s.id);
+  el.innerHTML = `<div class="wrap band">
+   <h2>${top && top.x > 0 ? `${esc(flags.map(f => f[0]).join(' + '))} cost ${esc(L(top.s.t))} ${fmt(top.x)} failed requests above its baseline` : 'No feature failed above its baseline'}</h2>
+   <div class="timeline" id="tl">${win.map(w => { const id = `${P}:incident/${w.name}`, isInc = N.has(id), d = new Date(w.end) - new Date(w.start); return `<button style="--w:${(d / total * 10).toFixed(2)}" ${isInc ? `data-i="${esc(id)}" aria-pressed="${id === S.inc}"` : 'disabled'}><b>${esc(w.name)}</b><small>${Math.round(d / 60000)} min · ${Object.keys(w.flags).length ? esc(Object.entries(w.flags).map(([k, v]) => k + ' ' + v).join(', ')) : 'no faults, the baseline'}</small></button>` }).join('')}</div>
+   <div class="scroll" style="margin-top:20px"><div class="flow" id="flow"><svg class="wires" id="flw"></svg><div class="cols">
+    <div class="col"><h3>Fault flag</h3>${flags.map(([f, v]) => `<div class="pill" data-id="flag:${esc(f)}" style="--c:var(--coral)"><i></i><span>${esc(f)}</span><em>${esc(v)}</em></div>`).join('')}</div>
+    <div class="col"><h3>Error spans by service</h3>${svcSig.map(s => `<div class="pill" data-id="${esc(s.t)}" style="--c:var(--code);--hc:var(--signals);--h:${(0.1 + 0.55 * s.n.a.count / smax).toFixed(2)}" data-tip="${s.n.a.count} error spans"><i></i><span>${esc(L(s.t))}</span><em>${fmt(s.n.a.count)}</em></div>`).join('')}</div>
+    <div class="col"><h3>Failed requests by feature <span>bar: share failed · tick: baseline</span></h3>${featSig.map(({s, x, base}) => { const o = s.n.a.out_of || 1, br = base && base.n.a.out_of ? base.n.a.count / base.n.a.out_of : 0; return `<div class="pill" data-id="${esc(s.t)}" style="--c:var(--intent);display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:4px 8px" data-tip="${s.n.a.count} of ${o} failed; baseline ${Math.round(br * 100)}%; ${x} above baseline"><span>${esc(L(s.t))}</span><em style="color:${x > 0 ? 'var(--signals)' : 'var(--mute)'}">${x > 0 ? '+' + fmt(x) : '0'}</em><span style="grid-column:1/-1;height:8px;background:var(--card2);border-radius:4px;position:relative;display:block"><span style="position:absolute;left:0;top:0;bottom:0;width:${(s.n.a.count / o * 100).toFixed(1)}%;background:${x > 0 ? 'var(--signals)' : 'var(--mute)'};border-radius:4px"></span><span style="position:absolute;top:-3px;bottom:-3px;left:${(br * 100).toFixed(1)}%;width:2px;background:var(--ink)"></span></span></div>` }).join('')}</div>
+   </div></div></div>
+   <p class="caveat">Errors spread past the faulty service. The graph ties each error to the features that run through it and subtracts each feature's normal failure rate, so a feature that always fails is not blamed.</p></div>`;
+  const pairs = [];
+  for (const [f] of flags) for (const s of flagSvc(f)) pairs.push(['flag:' + f, s, 'on']);
+  for (const s of svcSig) for (const f of g.svcFeats(s.t)) if (featSig.some(x => x.s.t === f && x.x > 0)) pairs.push([s.t, f, 'on']);
+  const box = $('#flow', el), svg = $('#flw', el);
+  const lit = new Set(pairs.flatMap(p => [p[0], p[1]]));
+  if (pairs.length) { box.classList.add('dim'); box.querySelectorAll('.pill').forEach(p => p.classList.toggle('on', lit.has(p.dataset.id))) }
+  const draw = () => wires(box, svg, pairs);
+  draw(); const ro = new ResizeObserver(draw); ro.observe(box); el._ro = ro;
+  $('#tl', el).addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { S.inc = b.dataset.i; R.incidents(el) } });
+};
+
+/* changes */
+const KCOL = {feature: 'var(--intent)', fix: 'var(--signals)', chore: 'var(--base)', dependency: 'var(--change)'};
+R.changes = el => {
+  const g = G();
+  if (!g.changes.length) { el.innerHTML = empty(`No release history recorded for ${D.projects[P]}`); return }
+  const rel = g.releases[0];
+  const all = g.changes.filter(c => g.chRel(c.id) === rel.id);
+  const kinds = {}; for (const c of all) kinds[c.a.change_kind] = (kinds[c.a.change_kind] || 0) + 1;
+  const ks = Object.keys(kinds).sort((a, b) => kinds[b] - kinds[a]);
+  if (!S.kinds) S.kinds = new Set(ks.filter(k => k !== 'dependency'));
+  const sel = new Set(all.filter(c => S.kinds.has(c.a.change_kind)));
+  const bars = (items, getCh) => {
+    const rows = items.map(n => ({n, ch: getCh(n.id).filter(c => sel.has(c))})).filter(r => r.ch.length).sort((a, b) => b.ch.length - a.ch.length);
+    const m = Math.max(1, ...rows.map(r => r.ch.length));
+    return rows.length ? `<div class="rows">${rows.map(r => `<div class="row click" data-c="${esc(r.n.id)}" role="button" tabindex="0" style="${r.n.id === pick ? 'font-weight:700' : ''}"><span>${esc(r.n.l)}</span><span class="t">${ks.filter(k => S.kinds.has(k)).map(k => { const v = r.ch.filter(c => c.a.change_kind === k).length; return v ? `<s style="width:${v / m * 100}%;background:${KCOL[k] || 'var(--base)'}" data-tip="${v} ${k}"></s>` : '' }).join('')}</span><span class="v">${r.ch.length}</span></div>`).join('')}</div>` : '<p class="def">Nothing of these kinds</p>';
+  };
+  const topF = g.feats.map(f => [f.id, g.featChanges(f.id).filter(c => sel.has(c)).length]).sort((a, b) => b[1] - a[1])[0];
+  const pick = S.chSel && N.get(S.chSel)?.g.includes(P) ? S.chSel : topF && topF[1] ? topF[0] : null;
+  const list = pick ? (N.get(pick).t === 'Feature' ? g.featChanges(pick) : g.svcChanges.get(pick) || []).filter(c => sel.has(c)).sort((a, b) => (b.a.pull_request || 0) - (a.a.pull_request || 0)) : [];
+  const repo = P === 'otel-demo' ? 'https://github.com/open-telemetry/opentelemetry-demo/pull/' : 'https://github.com/dotnet/eShop/pull/';
+  const prev = g.releases[1]?.l;
+  el.innerHTML = `<div class="wrap band">
+   <h2>${fmt(all.length)} changes ${prev ? `between ${esc(prev)} and ${esc(rel.l)}` : `in ${esc(rel.l)}`}; ${fmt(kinds.dependency || 0)} of them dependency bumps</h2>
+   <div class="stack" style="height:22px;margin:18px 0 8px">${ks.map(k => `<s style="width:${kinds[k] / all.length * 100}%;background:${KCOL[k] || 'var(--base)'}" data-tip="${kinds[k]} ${k}"></s>`).join('')}</div>
+   <div class="ctl" style="margin-top:8px"><div class="chips" id="kpick">${ks.map(k => `<button class="chip" data-k="${esc(k)}" aria-pressed="${S.kinds.has(k)}" style="--c:${KCOL[k] || 'var(--base)'}"><i></i>${esc(k)} ${kinds[k]}</button>`).join('')}</div></div>
+   <div class="split"><div class="grid2" id="cbars"><div><h3 style="margin-bottom:10px">By feature</h3>${bars(g.feats, g.featChanges)}</div><div><h3 style="margin-bottom:10px">By service</h3>${bars(g.svcs, id => g.svcChanges.get(id) || [])}</div></div>
+   <aside class="panel">${pick ? `${kind(N.get(pick).t)}<h3 style="margin-top:6px">${esc(L(pick))}</h3><div class="nums"><div><b>${list.length}</b><span>pull requests shown</span></div></div><ul class="prs">${list.map(c => `<li>${c.a.pull_request ? `<a href="${repo}${encodeURIComponent(c.a.pull_request)}" target="_blank" rel="noopener">#${esc(c.a.pull_request)}</a>` : ''}<span>${esc(String(c.a.summary || c.l).replace(/\s*\(#\d+\)$/, ''))}</span></li>`).join('')}</ul>` : `<h3>Click a bar</h3><p class="def">See the pull requests behind any feature or service. Each commit maps to the modules it touched, then the services built from them, then the features those serve.</p>`}</aside></div></div>`;
+  $('#kpick', el).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; S.kinds.has(k) ? S.kinds.delete(k) : S.kinds.add(k); R.changes(el) });
+  const go = e => { const r = e.target.closest('[data-c]'); if (r && (e.type === 'click' || e.key === 'Enter')) { S.chSel = r.dataset.c; R.changes(el) } };
+  $('#cbars', el).addEventListener('click', go); $('#cbars', el).addEventListener('keydown', go);
+};
+
+/* inferences */
+function inferRules(g) {
+  const pairs = fn => { const out = []; fn((a, b) => out.push([a, b])); const seen = new Set(); return out.filter(([a, b]) => { const k = a + '|' + b; if (seen.has(k)) return false; seen.add(k); return true }) };
+  const rules = [];
+  const fs = pairs(add => { for (const f of g.feats) for (const s of g.featSvcs(f.id)) add(f.id, s) });
+  rules.push({t: 'Which services each feature runs on', chain: [['Feature', 'delivers'], ['Capability', 'implemented by'], ['Service']], res: ['Feature', 'runs on', 'Service'], n: fs.length, ex: fs});
+  const deps = new Map(); for (const s of g.svcs) deps.set(s.id, g.deps(s.id, 'down').filter(e => e.a.dependency_kind !== 'startup_order').map(e => e.t));
+  const tr = pairs(add => { for (const s of g.svcs) { const direct = new Set(deps.get(s.id)), seen = new Set(), q = [...direct]; while (q.length) { const x = q.shift(); if (seen.has(x)) continue; seen.add(x); q.push(...(deps.get(x) || [])) } for (const x of seen) if (!direct.has(x) && x !== s.id) add(s.id, x) } });
+  rules.push({t: 'Dependencies two or more hops away', chain: [['Service', 'depends on'], ['Service', 'depends on'], ['Service']], res: ['Service', 'needs', 'Service'], n: tr.length, ex: tr});
+  if (g.events.length) {
+    const ev = pairs(add => { for (const e of g.events) for (const s of e.subs) for (const p of e.pubs) add(s, p) });
+    rules.push({t: 'Who waits on whose events', chain: [['Service', 'subscribes to'], [g.events[0].n.t, 'published by'], ['Service']], res: ['Service', 'waits on', 'Service'], n: ev.length, ex: ev});
   }
-  if (selected) { const s = cy.getElementById(selected); if (s.nonempty()) { s.select(); s.removeClass('dim'); s.connectedEdges().addClass('near').removeClass('dim'); s.neighborhood('node').removeClass('dim'); } }
+  if (g.changes.length) {
+    const cf = pairs(add => { for (const f of g.feats) for (const c of g.featChanges(f.id)) add(c.id, f.id) });
+    rules.push({t: 'Which features each code change touches', chain: [['Change', 'touches'], ['Module', 'builds'], ['Service', 'implements'], ['Capability', 'delivered by'], ['Feature']], res: ['Change', 'touches', 'Feature'], n: cf.length, ex: cf});
+  }
+  if (g.incidents.length) {
+    const inf = pairs(add => { for (const s of g.signals) if (s.inc && N.get(s.t)?.t === 'Feature' && excessOf(g, s) > 0) add(s.inc, s.t) });
+    rules.push({t: 'Which features an incident hurt, net of baseline', chain: [['Incident', 'has'], ['Signal', 'tagged to'], ['Feature']], res: ['Incident', 'hurt', 'Feature'], n: inf.length, ex: inf});
+  }
+  if (g.ownerships.length) {
+    const ow = pairs(add => { for (const f of g.feats) for (const s of g.featSvcs(f.id)) for (const o of g.ownersOf(N.get(s)?.a.path || '')) add(o, f.id) });
+    rules.push({t: 'Who reviews the code behind each feature', chain: [['Ownership', 'matches path of'], ['Module', 'builds'], ['Service', 'runs'], ['Feature']], res: ['Owner', 'reviews', 'Feature'], n: ow.length, ex: ow});
+  }
+  const cc = pairs(add => { for (const c of g.caps) for (const k of g.O(c.id, 'concept')) for (const p of Object.keys(D.projects)) if (p !== g.p && hasConcept(p, k)) add(c.id, k) });
+  rules.push({t: 'Capabilities the other product also has', chain: [['Capability', 'instance of'], ['CapabilityConcept', 'has instance'], ['Capability']], res: ['Capability', 'same as', 'Capability'], n: cc.length, ex: cc});
+  const gap = pairs(add => { for (const e of g.es) if (e.p === 'depends on' && e.a.origin === 'manifest' && e.a.dependency_kind !== 'startup_order') add(e.s, e.t) });
+  rules.push({t: 'Wired in a manifest, never seen in code', chain: [['Dependency', 'found in manifest'], ['Dependency', 'no code evidence']], res: ['Service', 'may not need', 'Service'], n: gap.length, ex: gap, warn: true});
+  return rules;
 }
-const neighbours = id => (edgesOf[id] || []).filter(edgeInView).map(e => e.s === id ? e.t : e.s).filter(x => node[x] && inView(node[x]));
-function expand(id) { neighbours(id).forEach(x => { shown.add(x); shownTypes.add(node[x].t); shownOrigins.add(origin(node[x])); }); drawTypes(); drawOrigins(); render(); }
-function select(id, bring = true) {
-  const n = node[id]; if (!n) return;
-  if (location.hash !== '#explore') { if (!inView(n)) setProject(n.g[0]); go('explore'); }
-  if (bring && !visible(id)) { shown.add(id); shownTypes.add(n.t); shownOrigins.add(origin(n)); drawTypes(); drawOrigins(); render(); }
-  selected = id; if (cy) cy.elements().unselect(); mark(); detail(n);
-  const el = cy && cy.getElementById(id);
-  if (el && el.nonempty()) cy.animate({center: {eles: el}, duration: 250});
-}
-function detail(n) {
-  const attrs = Object.entries(n.a).filter(([k]) => k !== 'origin'), groups = {};
-  (edgesOf[n.id] || []).filter(edgeInView).forEach(e => { const o = e.s === n.id, other = node[o ? e.t : e.s]; if (other) (groups[o ? e.p : '← ' + e.p] ||= []).push({o: other, e}); });
-  const keys = Object.keys(groups).sort((a, b) => groups[a].length - groups[b].length);
-  $('#detail').innerHTML = `<span class="badge">${esc(n.t)}</span><span class="badge">origin: ${esc(origin(n))}</span>${n.g.map(g => `<span class="badge">${esc(D.projects[g])}</span>`).join('')}
-    <h2 class="title">${esc(n.l)}</h2>
-    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pri" id="exp">Show neighbours</button><button class="btn" id="foc">Focus here</button>${n.t === 'Service' ? '<button class="btn" id="tob">Blast radius</button>' : ''}</div>
-    <dl class="kv" style="margin-top:12px"><dt>id</dt><dd>${esc(n.id)}</dd>${attrs.map(([k, v]) => `<dt>${esc(k.replace(/_/g, ' '))}</dt><dd>${esc([].concat(v).join(', '))}</dd>`).join('')}</dl>
-    <div class="rel">${keys.map(k => `<h3>${esc(k)} (${groups[k].length})</h3><ul>${groups[k].slice(0, 60).map(({o, e}) => `<li><i style="background:${TYPE_COL[o.t] || '#888'}"></i>${nlink(o)}${e.a && e.a.dependency_kind ? ` <span class="note">${esc([].concat(e.a.dependency_kind).join(', '))} · ${esc(e.a.origin || '')}</span>` : ''}</li>`).join('')}${groups[k].length > 60 ? `<li class="note">and ${groups[k].length - 60} more</li>` : ''}</ul>`).join('') || '<p class="empty">No connections in this graph.</p>'}</div>`;
-  $('#exp').onclick = () => expand(n.id);
-  $('#foc').onclick = () => { shown = new Set([n.id, ...neighbours(n.id)]); shown.forEach(x => shownTypes.add(node[x].t)); drawTypes(); render(); };
-  const tb = $('#tob'); if (tb) tb.onclick = () => { if (view === 'both') setProject(n.g[0]); go('blast'); $('#bsvc').value = n.id; drawBlast(); };
-}
-function counts() { const c = {}; D.nodes.filter(inView).forEach(n => c[n.t] = (c[n.t] || 0) + 1); return c; }
-function drawTypes() { const c = counts(); $('#types').innerHTML = Object.keys(TYPE_COL).filter(t => c[t]).map(t => `<button class="chip" data-t="${t}" aria-pressed="${shownTypes.has(t)}"><i style="background:${TYPE_COL[t]}"></i>${t.replace(/([a-z])([A-Z])/g, '$1 $2')}<b>${c[t]}</b></button>`).join(''); }
-function drawOrigins() { $('#origins').innerHTML = Object.keys(ORIGIN_COL).map(o => `<button class="chip" data-o="${o}" aria-pressed="${shownOrigins.has(o)}"><i style="background:${ORIGIN_COL[o]}"></i>${o}</button>`).join(''); }
-$('#types').addEventListener('click', ev => { const b = ev.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; if (shownTypes.has(t)) shownTypes.delete(t); else { shownTypes.add(t); D.nodes.filter(n => n.t === t && inView(n)).forEach(n => shown.add(n.id)); } drawTypes(); render(); });
-$('#origins').addEventListener('click', ev => { const b = ev.target.closest('[data-o]'); if (!b) return; const o = b.dataset.o; shownOrigins.has(o) ? shownOrigins.delete(o) : shownOrigins.add(o); drawOrigins(); render(); });
-$('#colour').addEventListener('change', ev => { colourBy = ev.target.value; render(false); });
-const Q = Object.fromEntries(D.questions.map(q => [q.id, q]));
-const answersFor = () => D.answers.filter(a => view === 'both' || a.g === view);
-const termId = (a, k) => { const t = Q[a.q].params[k], v = a.b[k]; return t === 'literal' ? null : t.startsWith('core:') ? 'core:' + t.slice(5).replace('{}', v) : a.g + ':' + t.replace('{}', v); };
-const bindingLabel = a => (view === 'both' && a.g !== 'all' ? D.projects[a.g] + ': ' : '') + Object.keys(a.b).map(k => { const id = termId(a, k); return id && node[id] ? node[id].l : a.b[k]; }).join(' in ');
-function drawQuestions(apply = true) {
-  const have = new Set(answersFor().map(a => a.q)), keep = $('#q').value;
-  $('#q').innerHTML = D.questions.filter(q => have.has(q.id)).map(q => `<option value="${q.id}">${esc(q.id)}: ${esc(q.title)}</option>`).join('');
-  if (have.has(keep)) $('#q').value = keep;
-  drawBindings(apply);
-}
-function drawBindings(apply = true) { $('#b').innerHTML = answersFor().filter(a => a.q === $('#q').value).map(a => `<option value="${D.answers.indexOf(a)}">${esc(bindingLabel(a))}</option>`).join(''); showAnswer(apply); }
-const cell = v => v === null || v === undefined ? '' : typeof v === 'object' ? nlink(node[v.n] || {id: v.n, l: v.n}) : typeof v === 'number' && !Number.isInteger(v) ? esc(v.toFixed(3)) : esc(v);
-function showAnswer(apply = true) {
-  const a = D.answers[+$('#b').value]; if (!a) { $('#ans').innerHTML = ''; return; }
-  $('#ans').innerHTML = a.rows.length ? `<div class="scroll"><table><thead><tr>${a.cols.map(c => `<th>${esc(c.replace(/_/g, ' '))}</th>`).join('')}</tr></thead><tbody>${a.rows.map(r => `<tr>${r.map(v => `<td>${cell(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${a.rows.length} row${a.rows.length > 1 ? 's' : ''}. ${a.hits.length} matching nodes${apply ? ' are highlighted' : ' highlight when you pick a question'}.</p>` : '<p class="empty">No answer in this graph.</p>';
-  if (!apply) return;
-  hits = a.hits;
-  hits.forEach(id => { if (node[id] && inView(node[id])) { shown.add(id); shownTypes.add(node[id].t); shownOrigins.add(origin(node[id])); } });
-  drawTypes(); drawOrigins(); render(false); $('#clear').hidden = false;
-  const h = cy && cy.collection(hits.map(id => cy.getElementById(id)).filter(x => x.nonempty()));
-  if (h && h.length) cy.animate({fit: {eles: h.closedNeighborhood(), padding: 60}, duration: 300});
-  const bn = termId(a, Object.keys(a.b)[0]); if (bn && node[bn]) { selected = bn; mark(); detail(node[bn]); }
-}
-$('#q').addEventListener('change', () => drawBindings());
-$('#b').addEventListener('change', () => showAnswer());
-$('#clear').addEventListener('click', () => { hits = null; $('#clear').hidden = true; mark(); });
-$('#find').addEventListener('change', ev => { const v = ev.target.value.trim().toLowerCase(); const n = D.nodes.find(n => inView(n) && n.l.toLowerCase() === v) || D.nodes.find(n => inView(n) && n.l.toLowerCase().includes(v)); if (n) select(n.id); ev.target.value = ''; });
-$('#fit').onclick = () => cy && cy.fit(undefined, 40);
-$('#reset').onclick = () => resetExplore();
-function resetExplore() {
-  shownTypes = new Set(Object.keys(counts()).filter(t => !HIDDEN_START.has(t))); shownOrigins = new Set(Object.keys(ORIGIN_COL));
-  hits = null; selected = null; $('#clear').hidden = true; shown = new Set(D.nodes.filter(inView).map(n => n.id));
-  drawTypes(); drawOrigins();
-  $('#names').innerHTML = D.nodes.filter(inView).map(n => `<option value="${esc(n.l)}">${esc(n.t)}</option>`).join('');
-  if (cy) { cy.elements().remove(); render(); }
-  $('#detail').innerHTML = '<p class="empty">Select a node to see what it is, how it is known, and what it connects to.</p>';
-  drawQuestions(false);
-}
-function ensureCy() {
-  if (cy) { cy.resize(); return; }
-  if (!window.cytoscape) { $('#tip').textContent = 'The graph library failed to load.'; return; }
-  cy = cytoscape({container: $('#cy'), minZoom: 0.1, maxZoom: 3});
-  styleGraph();
-  cy.on('tap', 'node', ev => select(ev.target.id(), false));
-  cy.on('dbltap', 'node', ev => expand(ev.target.id()));
-  cy.on('tap', ev => { if (ev.target === cy) { selected = null; mark(); } });
-  new MutationObserver(styleGraph).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', styleGraph);
-  render();
-}
+R.infer = el => {
+  const g = G(), rules = inferRules(g);
+  const ch = ([t, a]) => `<span class="node" style="--c:${col(t)}"><i></i>${esc(TYPE_NAME[t] || t)}</span>${a ? `<span class="a">${esc(a)} →</span>` : ''}`;
+  const ex = id => `<button class="chip" data-go="${esc(id)}" style="--c:${col(N.get(id)?.t)};min-height:30px;padding:2px 10px"><i></i>${esc(N.get(id)?.t === 'Change' ? '#' + (N.get(id).a.pull_request || short(id)) : N.get(id)?.t === 'Incident' ? short(id) : L(id))}</button>`;
+  el.innerHTML = `<div class="wrap band">
+   <h2>${fmt(rules.reduce((a, r) => a + r.n, 0))} links in ${esc(D.projects[P])} that nobody wrote down</h2>
+   <p class="lead">Each rule follows a path through the graph and returns it as one direct link.</p>
+   <div class="rules" style="margin-top:22px">${rules.map(r => `<div class="rule"><div style="display:flex;justify-content:space-between;gap:12px;align-items:start"><h3>${esc(r.t)}</h3><span class="big" style="color:${r.warn ? 'var(--coral)' : 'var(--ink)'}">${fmt(r.n)}</span></div>
+     <div class="chain">${r.chain.map(ch).join('')}</div>
+     <div class="res"><span class="eq" aria-hidden="true">⇒</span>${ch([r.res[0], r.res[1]])}${ch([r.res[2]])}</div>
+     <ul>${r.ex.slice(0, 3).map(([a, b]) => `<li>${ex(a)} → ${ex(b)}</li>`).join('')}${r.n > 3 ? `<li style="color:var(--mute)">and ${fmt(r.n - 3)} more</li>` : ''}</ul></div>`).join('')}</div></div>`;
+};
 
-/* ---------- Navigation ---------- */
-function setProject(v) {
-  view = v;
-  $('#proj').innerHTML = Object.entries(VIEWS).map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === v}">${l}</button>`).join('');
-  resetExplore(); blastOptions(); featureOptions(); drawMap();
+/* ontology */
+const POS = {Product: [0, 0], Feature: [1, 0], Capability: [2, 0], CapabilityConcept: [3, 0], Owner: [4, 0], Topic: [0, 1], IntegrationEvent: [0, 1], Dependency: [1, 1], Service: [2, 1], Module: [3, 1], Ownership: [4, 1], Incident: [1, 2], Signal: [2, 2], Change: [3, 2], Release: [4, 2]};
+const SLOT_LABEL = {source_service: 'source', target_service: 'target', part_of_incident: 'part of', implemented_by: 'implemented by', entry_service: 'entry'};
+R.ontology = el => {
+  const g = G(), O = D.ontology;
+  const classes = Object.keys(POS).filter(c => O[c] && (O[c].src === 'core' || O[c].src === P));
+  if (!classes.includes(S.cls)) S.cls = 'Capability';
+  const deps = g.es.filter(e => e.p === 'depends on');
+  const cnt = c => c === 'Dependency' ? deps.length : g.of(c).length;
+  const W = 1180, H = 520, bw = 170, bh = 80, X = c => 20 + POS[c][0] * 245, Y = c => 64 + POS[c][1] * 180;
+  const ed = new Map();
+  const addE = (a, b, l, inf) => { if (!classes.includes(a) || !classes.includes(b) || a === b) return; const k = a + '>' + b; const e = ed.get(k) || {a, b, l: [], inf}; e.l.push(SLOT_LABEL[l] || l.replace(/_/g, ' ')); ed.set(k, e) };
+  for (const c of classes) for (const s of O[c].slots) { if (s.r === 'Node') addE(c, 'Service', s.n, true); else addE(c, s.r, s.n) }
+  addE('Ownership', 'Module', 'path_pattern', true);
+  const clip = (x, y, tx, ty) => { const dx = tx - x, dy = ty - y, k = Math.min(dx ? (bw / 2) / Math.abs(dx) : 1e9, dy ? (bh / 2) / Math.abs(dy) : 1e9); return [x + dx * k, y + dy * k] };
+  let s = '', labels = '';
+  const label = (x, y, t, anchor = 'middle') => `<text class="el" x="${x}" y="${y}" text-anchor="${anchor}" style="paint-order:stroke;stroke:var(--bg);stroke-width:6px;stroke-linejoin:round">${esc(t)}</text>`;
+  for (const e of ed.values()) {
+    const [ca, ra] = POS[e.a], [cb, rb] = POS[e.b];
+    const ax = X(e.a) + bw / 2, ay = Y(e.a) + bh / 2, bx = X(e.b) + bw / 2, by = Y(e.b) + bh / 2, t = e.l.join(' · ');
+    if (ra === rb && Math.abs(ca - cb) > 1) {
+      // skip over the boxes between: arc above row 0, below the others
+      const up = ra === 0, yy = up ? Y(e.a) - 6 : Y(e.a) + bh + 6, qy = up ? Y(e.a) - 52 : Y(e.a) + bh + 52;
+      s += `<path class="e ${e.inf ? 'inf' : ''}" d="M${ax},${yy}C${ax},${qy} ${bx},${qy} ${bx},${yy}" marker-end="url(#ar)"/>`;
+      labels += label(up ? (ax + bx) / 2 : (3 * ax + bx) / 4, up ? qy + 8 : qy - 6, t);
+    } else {
+      const [x1, y1] = clip(ax, ay, bx, by), [x2, y2] = clip(bx, by, ax, ay);
+      s += `<path class="e ${e.inf ? 'inf' : ''}" d="M${x1},${y1}L${x2},${y2}" marker-end="url(#ar)"/>`;
+      labels += ra === rb ? label((x1 + x2) / 2, y1 - 9, t) : label((x1 + x2) / 2 + (ca === cb ? 8 : 0), (y1 + y2) / 2 + 5, t, ca === cb ? 'start' : 'middle');
+    }
+  }
+  for (const c of classes) {
+    const x = X(c), y = Y(c);
+    s += `<g class="c ${c === S.cls ? 'sel' : ''}" data-c="${c}" tabindex="0" role="button" aria-label="${esc(TYPE_NAME[c] || c)}"><rect class="b" x="${x}" y="${y}" width="${bw}" height="${bh}" rx="12"/><rect x="${x + 1}" y="${y + 1}" width="9" height="${bh - 2}" rx="4" fill="var(--${O[c].layer})"/>
+     <text x="${x + 24}" y="${y + 31}" style="font-weight:700;font-size:17px">${esc(TYPE_NAME[c] || c)}</text>
+     <text x="${x + 24}" y="${y + 63}" style="font:800 26px 'Inter Tight',sans-serif">${fmt(cnt(c))}</text>${O[c].src !== 'core' ? `<text x="${x + bw - 12}" y="${y + 62}" text-anchor="end" style="font-size:14px;fill:var(--mute)">project</text>` : ''}</g>`;
+  }
+  const c = O[S.cls], inst = S.cls === 'Dependency' ? [] : g.of(S.cls);
+  const origins = {}; for (const n of (S.cls === 'Dependency' ? deps : inst)) { const o = n.a.origin || 'unknown'; origins[o] = (origins[o] || 0) + 1 }
+  const ot = Object.values(origins).reduce((a, b) => a + b, 0), OC = {person: 'var(--intent)', parser: 'var(--code)', manifest: 'var(--ownership)', model: 'var(--change)'};
+  el.innerHTML = `<div class="wrap band">
+   <h2>${classes.length} kinds of thing and ${fmt(g.nodes.length + deps.length)} instances, every one checked by SHACL</h2>
+   <div class="scroll" style="margin-top:16px"><svg class="schema" id="sch" viewBox="0 0 ${W} ${H}" style="min-width:860px" role="img" aria-label="Ontology classes and how they link"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="var(--mute)"/></marker></defs>${s}${labels}</svg></div>
+   <div class="key"><span style="--c:var(--intent)"><i></i>intent</span><span style="--c:var(--code)"><i></i>code</span><span style="--c:var(--ownership)"><i></i>ownership</span><span style="--c:var(--change)"><i></i>change</span><span style="--c:var(--signals)"><i></i>signals</span><span>dashed: matched by rule, not stored</span><span>click a box for its definition</span></div>
+   <div class="panel grid2" style="margin-top:16px">
+    <div>${kind(S.cls)}<h3 style="margin-top:6px">${esc(TYPE_NAME[S.cls] || S.cls)} <code style="font-size:13px;color:var(--mute)">${esc(S.cls)}</code></h3><p style="margin:8px 0 0">${esc(c.d)}</p>
+     ${c.aliases?.length ? `<p class="def">Also called ${c.aliases.map(esc).join(', ')}</p>` : ''}
+     <p class="sub">Defined in ${c.src === 'core' ? 'the core ontology' : esc(D.projects[c.src]) + "'s project ontology"}</p>
+     ${ot ? `<p class="sub">Where its ${fmt(ot)} instances come from</p><div class="stack">${Object.entries(origins).map(([k, v]) => `<s style="width:${v / ot * 100}%;background:${OC[k] || 'var(--base)'}" data-tip="${v} from ${esc(k)}"></s>`).join('')}</div>
+     <div class="key" style="margin:0">${Object.entries(origins).map(([k, v]) => `<span style="--c:${OC[k] || 'var(--base)'}"><i></i>${esc(k)} ${v}</span>`).join('')}</div>` : ''}
+     ${inst.length ? `<p class="sub">Examples</p><div class="chips">${inst.slice(0, 8).map(n => nodeChip(n.id)).join('')}</div>` : ''}</div>
+    <div><p class="sub" style="margin-top:0">Fields</p><div class="slots">${c.slots.map(sl => `<div><span><code>${esc(sl.n)}</code> ${sl.req ? '<span class="req">required</span>' : ''}</span><span class="chip" style="min-height:26px;padding:2px 8px;--c:${O[sl.r] ? col(sl.r) : 'var(--base)'}">${O[sl.r] ? '<i></i>' : ''}${esc(sl.r)}${sl.multi ? ', many' : ''}</span>${sl.d ? `<small>${esc(sl.d)}</small>` : ''}</div>`).join('') || '<p class="def">No fields of its own</p>'}</div></div>
+   </div></div>`;
+  const pickC = e => { const n = e.target.closest('g.c'); if (n && (e.type === 'click' || e.key === 'Enter')) { S.cls = n.dataset.c; R.ontology(el) } };
+  $('#sch', el).addEventListener('click', pickC); $('#sch', el).addEventListener('keydown', pickC);
+};
+
+/* with vs without */
+R.value = el => {
+  const pr = paired(), ag = D.agent, runs = Object.fromEntries(ag.runs.map(r => [r.id, r]));
+  const t = [pr.sum('repo', 'seconds'), pr.sum('graph', 'seconds')], tk = [pr.sum('repo', 'tokens'), pr.sum('graph', 'tokens')], tc = [pr.sum('repo', 'tool_calls'), pr.sum('graph', 'tool_calls')];
+  const pct = (a, b) => Math.round((1 - b / a) * 1000) / 10;
+  const facts = ag.runs.flatMap(r => Object.values(r.required)), fin = facts.filter(Boolean).length;
+  const name = id => id.replace(/^T\d-/, '').replace(/-/g, ' ');
+  const dumb = (k, max, unit) => `<div class="dumb">${pr.tasks.map(id => { const a = pr.by[id].repo[k], b = pr.by[id].graph[k], l = Math.min(a, b), h = Math.max(a, b); return `<div class="r"><span data-tip="${esc(runs[id]?.prompt || '')}">${esc(name(id))}</span><div class="tr" data-tip="without ${a}${unit}, with ${b}${unit}${pr.by[id].graph.note ? '. ' + pr.by[id].graph.note : ''}"><span class="seg2" style="left:${l / max * 100}%;width:${(h - l) / max * 100}%"></span><span class="dot a" style="left:${a / max * 100}%"></span><span class="dot b" style="left:${b / max * 100}%"></span></div><span style="text-align:right;font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap">${a}${unit} → <b style="color:var(--ink)">${b}${unit}</b></span></div>` }).join('')}</div>`;
+  const lg = v => Math.log10(Math.max(1, v)), lmax = lg(ag.repo_tokens) * 1.02;
+  const ctx = ag.runs.map(r => ({r, code: Object.values(r.services).reduce((a, b) => a + b, 0)}));
+  const key2 = `<div class="key"><span style="--c:var(--mute)"><i></i>without the graph</span><span style="--c:var(--coral)"><i></i>with the graph</span></div>`;
+  el.innerHTML = `
+  <div class="hero"><div class="wrap">
+   <h2>Same ${pr.sum('graph', 'correct')}/${pr.tasks.length} answers with the graph, in ${pct(t[0], t[1])}% less time</h2>
+   <div class="figs">
+    <div><b>${pr.sum('repo', 'correct')} → ${pr.sum('graph', 'correct')}</b><span>tasks answered correctly</span></div>
+    <div><b>−${pct(t[0], t[1])}%</b><span>time, ${t[0].toFixed(0)}s → ${t[1].toFixed(0)}s</span></div>
+    <div><b>${tc[0]} → ${tc[1]}</b><span>tool calls</span></div>
+    <div><b>−${pct(tk[0], tk[1])}%</b><span>tokens per run</span></div>
+    <div><b>${fin}/${facts.length}</b><span>required facts in the slice alone</span></div>
+   </div>
+   <p class="caveat">One run per task (n=1) on ${esc(pr.model || '')}, easy one-hop questions on a small repo. Every run carries a fixed prompt of about 57k tokens, so the token gap looks small; what had to be read is in the chart below.</p>
+  </div></div>
+  <div class="band"><div class="wrap grid2">
+   <div><h3>Seconds per task</h3>${key2}${dumb('seconds', Math.max(...pr.runs.map(r => r.seconds)) * 1.08, 's')}</div>
+   <div><h3>Tool calls per task</h3>${key2}${dumb('tool_calls', Math.max(...pr.runs.map(r => r.tool_calls)) * 1.1, '')}</div>
+  </div></div>
+  <div class="band" style="padding-top:0"><div class="wrap">
+   <h3>Tokens an agent must read to answer, log scale</h3>
+   <div class="key"><span style="--c:var(--base)"><i></i>whole repo</span><span style="--c:var(--change)"><i></i>code of the services in the answer</span><span style="--c:var(--coral)"><i></i>graph slice</span></div>
+   <div class="rows">
+    <div class="row"><span><b>Whole repo</b></span><span class="t"><s style="width:${lg(ag.repo_tokens) / lmax * 100}%;background:var(--base)"></s></span><span class="v">${fmt(ag.repo_tokens)}</span></div>
+    ${ctx.map(({r, code}) => `<div class="row"><span data-tip="${esc(r.prompt)}">${esc(name(r.id))}</span><span style="display:grid;gap:3px">${code ? `<span style="display:block;height:13px;border-radius:3px;width:${lg(code) / lmax * 100}%;background:var(--change)" data-tip="${fmt(code)} tokens of code"></span>` : ''}<span style="display:block;height:13px;border-radius:3px;width:${lg(r.slice_tokens) / lmax * 100}%;background:var(--coral)" data-tip="${fmt(r.slice_tokens)} token slice"></span></span><span class="v" data-tip="${code ? 'slice is this many times smaller than the code' : 'slice tokens'}">${code ? '×' + fmt(Math.round(code / r.slice_tokens)) : fmt(r.slice_tokens)}</span></div>`).join('')}
+   </div>
+   <p class="caveat">Right column: how many times smaller the slice is than the code behind the answer. Sizes are characters ÷ 4.</p>
+  </div></div>
+  <div class="band" style="padding-top:0"><div class="wrap">
+   <h3 style="margin-bottom:12px">Does the slice hold what the task needs?</h3>
+   <div class="rows">${ag.runs.map(r => `<div class="row"><span data-tip="${esc(r.prompt)}">${esc(name(r.id))}</span><span class="facts">${Object.entries(r.required).map(([f, ok]) => `<span class="${ok ? '' : 'no'}" data-tip="${ok ? 'in the slice' : 'not in the slice, so the agent read code'}">${esc(f)}</span>`).join('')}</span><span class="v">${Object.values(r.required).filter(Boolean).length}/${Object.keys(r.required).length}</span></div>`).join('')}</div>
+   <p class="caveat">The one miss: the graph has no question for which service reads a flag, so the agent confirmed payment in code. Next test: harder multi-hop and telemetry tasks, where reading code costs more.</p>
+  </div></div>`;
+};
+
+/* shell */
+function render() {
+  const v = VIEWS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  $('#nav').innerHTML = VIEWS.map(([k, l]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ''}>${l}</a>`).join('');
+  $('#proj').innerHTML = Object.entries(D.projects).map(([k, l]) => `<button data-proj="${esc(k)}" aria-pressed="${k === P}">${esc(l)}</button>`).join('');
+  document.querySelectorAll('main section').forEach(s => { s._ro?.disconnect(); s._ro = null; s.classList.toggle('on', s.id === 'v-' + v); if (s.id !== 'v-' + v) s.innerHTML = '' });
+  const el = $('#v-' + v);
+  try { R[v](el) } catch (e) { el.innerHTML = `<div class="wrap band"><h2>This view failed to draw</h2><p class="def">${esc(e.message)}</p></div>`; console.error(e) }
 }
-$('#proj').addEventListener('click', ev => { const b = ev.target.closest('[data-v]'); if (b) setProject(b.dataset.v); });
-const TABS = ['value', 'agent', 'paired', 'blast', 'feature', 'map', 'explore'];
-function go(t) { if (location.hash !== '#' + t) { try { history.replaceState(null, '', '#' + t); } catch (e) {} } show(); }
-function show() {
-  const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'value';
-  TABS.forEach(x => $('#' + x).classList.toggle('on', x === t));
-  document.querySelectorAll('#tabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + t ? 'page' : 'false'));
-  $('#proj').style.visibility = t === 'value' || t === 'agent' || t === 'paired' ? 'hidden' : 'visible';
-  if (t === 'explore') requestAnimationFrame(ensureCy);
-}
-addEventListener('hashchange', show);
-document.addEventListener('click', ev => {
-  const n = ev.target.closest('[data-n]'); if (n) { select(n.dataset.n); return; }
-  const g = ev.target.closest('[data-go]'); if (!g) return;
-  const [t, arg] = g.dataset.go.split(':');
-  if (t === 'agent' && arg) { task = arg; drawAgent(); }
-  if (t === 'explore' && arg) { setProject('both'); go('explore'); $('#q').value = arg; drawBindings(); return; }
-  if (t !== 'agent' && view === 'both') setProject('otel-demo');
-  go(t); window.scrollTo(0, 0);
+const go = v => { if (location.hash === '#' + v) render(); else location.hash = v };
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-proj],[data-go],[data-blast],[data-chsel]');
+  if (!t) return;
+  if (t.dataset.proj) { P = t.dataset.proj; store.set('pg-project', P); S.sel = null; S.kinds = null; S.chSel = null; render() }
+  else if (t.dataset.blast) { S.blast = t.dataset.blast; S.dir = 'up'; go('blast') }
+  else if (t.dataset.chsel) { S.chSel = t.dataset.chsel; go('changes') }
+  else if (t.dataset.go) {
+    const n = N.get(t.dataset.go); if (!n) return;
+    if (['Feature', 'Capability', 'Service', 'Module'].includes(n.t)) { S.sel = n.id; if (location.hash === '#map') $('#v-map')._apply?.(); else go('map') }
+    else if (n.t === 'Change') { const f = G().feats.find(x => G().featChanges(x.id).includes(n)); S.chSel = f?.id || null; go('changes') }
+    else if (n.t === 'Incident') { S.inc = n.id; go('incidents') }
+    else if (n.t === 'CapabilityConcept') { S.concept = n.id; go('feature') }
+    else { S.cls = n.t; go('ontology') }
+  }
 });
-
-drawValue(); drawAgent(); drawPaired(); setProject('otel-demo'); show();
+addEventListener('hashchange', () => { render(); scrollTo(0, 0) });
+render();
 }
 </script>
 </body>

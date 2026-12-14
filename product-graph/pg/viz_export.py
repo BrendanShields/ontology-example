@@ -29,6 +29,7 @@ import ask
 import pyoxigraph as ox
 import store
 import yaml
+from ontology_docs import ontology_docs
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "viz" / "data.js"
@@ -353,11 +354,13 @@ def main() -> None:
         "projects": PROJECTS,
         "nodes": list(nodes.values()),
         "edges": edges,
+        "ontology": ontology_docs(),
         "questions": [{"id": q.id, "title": q.title, "params": q.params} for q in qs.values()],
         "answers": run_questions(short, nodes),
         "agent": agent_runs(repo, nodes),
         "paired": [
-            yaml.safe_load(f.read_text()) for f in sorted((ROOT / "harness" / "runs").glob("*.yaml"))
+            yaml.safe_load(f.read_text())
+            for f in sorted((ROOT / "harness" / "runs").glob("*.yaml"))
         ],
         "windows": yaml.safe_load(
             (ROOT / "projects" / "otel-demo" / "runs" / "scenario-2026-12-14.yaml").read_text()
