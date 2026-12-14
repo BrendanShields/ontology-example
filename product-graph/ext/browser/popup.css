@@ -1,0 +1,24 @@
+:root{color-scheme:light dark;--pg-ink:light-dark(#0b0d14,#e8ebf5);--pg-mute:light-dark(#5a6072,#9aa2b8);--pg-bg:light-dark(#ffffff,#0d1117);--pg-zone:light-dark(#f3f5fc,#161b2e);--pg-line:light-dark(#d5dcf2,#2c3555);--pg-link:light-dark(#1240e0,#8aa6ff)}
+html,body{margin:0;background:var(--pg-bg);color:var(--pg-ink);font:13px/1.45 Inter,system-ui,sans-serif}
+body{width:520px;min-height:420px;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:10px 12px;background:#1240e0}
+.logo{color:#fff;font-size:18px}
+#q{flex:1;border:0;border-radius:8px;padding:8px 10px;font:inherit;background:#fff;color:#0b0d14}
+#q:focus{outline:3px solid #ffffff80}
+#here{padding:10px 12px;border-bottom:1px solid var(--pg-line)}
+#here h2{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--pg-mute);margin:0 0 6px}
+#types{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px 0}
+#types button{border:1px solid var(--pg-line);background:none;color:var(--pg-ink);border-radius:999px;padding:2px 9px;font:12px inherit;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+#types button b{width:8px;height:8px;border-radius:50%}
+#types button[aria-pressed=true]{border-color:var(--pg-link);background:var(--pg-zone)}
+#results{list-style:none;margin:0;padding:6px 0;overflow:auto;max-height:420px}
+#results li{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;padding:6px 12px;cursor:pointer}
+#results li:hover,#results li[aria-selected=true]{background:var(--pg-zone)}
+#results li b{width:10px;height:10px;border-radius:50%}
+#results li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#results li small{color:var(--pg-mute);font-size:11px}
+#card{padding:12px 14px;overflow:auto;max-height:520px}
+footer{margin-top:auto;display:flex;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--pg-line);color:var(--pg-mute);font-size:12px}
+footer #stats{flex:1}
+footer button{border:1px solid var(--pg-line);background:none;color:var(--pg-ink);border-radius:6px;padding:3px 9px;font:inherit;cursor:pointer}
+footer a{color:var(--pg-link)}

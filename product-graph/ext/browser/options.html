@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Product Graph options</title>
+<link rel="stylesheet" href="popup.css">
+<style>
+body{width:auto;max-width:640px;margin:32px auto;padding:0 20px}
+h1{font-size:20px;margin:0 0 4px}
+p{color:var(--pg-mute);margin:0 0 18px}
+fieldset{border:1px solid var(--pg-line);border-radius:10px;padding:14px 16px;margin:0 0 16px}
+legend{font-weight:700;padding:0 6px}
+label{display:flex;gap:10px;align-items:center;padding:4px 0}
+button{border:1px solid var(--pg-line);background:none;color:var(--pg-ink);border-radius:6px;padding:5px 12px;font:inherit;cursor:pointer}
+#src{font-size:12px;color:var(--pg-mute)}
+</style>
+</head>
+<body>
+  <h1>Product Graph</h1>
+  <p>Underlines product terms on GitHub and shows what they are in the graph.</p>
+  <fieldset>
+    <legend>On GitHub pages</legend>
+    <label><input type="checkbox" id="underline"> Underline graph terms (ids such as <code>otel:service/cart</code>, classes in code)</label>
+    <label><input type="checkbox" id="labels"> Also underline names in prose, such as “Place order”</label>
+    <label><input type="checkbox" id="fileBar"> Show where a file sits when you open one in a mapped repository</label>
+  </fieldset>
+  <fieldset>
+    <legend>Graph data</legend>
+    <p id="src"></p>
+    <label><input type="file" id="file" accept=".json,application/json"> Load a terms.json built by <code>pg/term_index.py</code></label>
+    <button id="reset">Use the built-in graph</button>
+  </fieldset>
+  <script src="data/terms.js"></script>
+  <script src="lib/graph-core.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

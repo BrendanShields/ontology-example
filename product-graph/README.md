@@ -32,8 +32,12 @@ pg/ask.py                        question in words -> small model picks a query 
 pg/summarise.py                  small model summarises files, then services; proposes links for review
 pg/route_eval.py, pg/harness.py  routing accuracy; the paired cost test (the stop gate)
 pg/export_training.py            Phase 4: accepted model calls -> chat-format training set
+pg/graph_json.py                 built graphs -> plain nodes and edges (shared by the two exports below)
 pg/viz_export.py                 graphs + every question's answers -> viz/data.js
 viz/index.html                   the explorer: open in a browser, no server needed
+pg/term_index.py                 graphs + ontologies -> ext/terms.json, read by the extensions
+ext/                             VS Code and browser extensions: hover a term, go to its definition,
+                                 see where a file sits in the product (ext/README.md)
 cq/CQ-*.rq                       the competency questions
 harness/                         paired-run tasks, routing eval cases
 tests/                           pins every answer worked out by hand
@@ -58,6 +62,9 @@ pytest tests
 
 # explorer: rebuild its data after any build, then open viz/index.html
 python -I pg/viz_export.py --repo /tmp/otel   # --repo adds code sizes to the agent view
+
+# editor and browser extensions: rebuild their term index after any build (ext/README.md)
+python pg/term_index.py && (cd ext && npm test)
 
 # signals: run the demo (docker compose, see below), then
 python -I pg/scenario.py /tmp/otel build/scenario.yaml baseline:5 payment-50:5:paymentFailure=50% cart25-pay10:10:cartFailure=25%,paymentFailure=10%
