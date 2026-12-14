@@ -1,0 +1,7 @@
+{
+  "name": "product-graph",
+  "version": "0.1.0",
+  "description": "A pane and a band for the product graph: the feature, capability and service behind the file Claude is working on, what breaks if it changes, and every service ranked by blast radius. Reads `product-graph/claude-plugin/scripts/pgq.py view`.",
+  "author": { "name": "ontology-example" },
+  "types": "./types/index.d.ts"
+}

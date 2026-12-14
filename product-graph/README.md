@@ -32,13 +32,32 @@ pg/ask.py                        question in words -> small model picks a query 
 pg/summarise.py                  small model summarises files, then services; proposes links for review
 pg/route_eval.py, pg/harness.py  routing accuracy; the paired cost test (the stop gate)
 pg/export_training.py            Phase 4: accepted model calls -> chat-format training set
+pg/repomap.py                    graph + checkout -> projects/<name>/map/ (MAP.md, files.json); --self -> MAP.md
 pg/viz_export.py                 graphs + every question's answers -> viz/data.js
 viz/index.html                   the explorer: open in a browser, no server needed
 cq/CQ-*.rq                       the competency questions
+claude-plugin/                   Claude Code plugin "pg": /pg:where, /pg:blast, /pg:slice, /pg:ask, hooks (see its README)
+MAP.md                           this folder's own map, generated from each file's first line
 harness/                         paired-run tasks, routing eval cases
 tests/                           pins every answer worked out by hand
 pilot-questions.md               the pass mark for the pilot
 ```
+
+## Repo map
+
+`pg/build.py ... --repo <checkout>` also writes the project's repo map in
+`projects/<name>/map/`, in the shape of pstack's feature map: a short index read
+first (`MAP.md`: features, then services ranked by how many others break when they
+change, then one section per service) and a fixed set of fields per entry.
+
+`files.json` maps every tracked file to the graph: the deepest Module or Service
+whose path holds it, and through that its capabilities, features, owner and blast
+radius, plus its Tree-sitter definitions and the graph facts it is evidence for
+(`file:line`). This per-file mapping is derived on every build, never written by
+people, and files stay out of the RDF graph: there are 30x more files than nodes,
+they churn on every commit, and slices must stay small. The Claude Code plugin's
+hooks, the VS Code extension and the browser extension read it. Tests fail when a
+map is older than its graph.
 
 ## Run it
 
@@ -50,7 +69,7 @@ git clone --filter=blob:none https://github.com/dotnet/eShop /tmp/eshop && git -
 # no model
 python -I pg/extract.py /tmp/otel projects/otel-demo --from 3.1.0 --to 3.2.0
 python -I pg/extract.py /tmp/eshop projects/eshop
-python -I pg/build.py projects/otel-demo && python -I pg/build.py projects/eshop
+python -I pg/build.py projects/otel-demo --repo /tmp/otel && python -I pg/build.py projects/eshop --repo /tmp/eshop
 python -I pg/store.py projects/otel-demo CQ-02 product-catalog
 python -I pg/store.py --all CQ-07 place-order
 python -I pg/ontology_check.py

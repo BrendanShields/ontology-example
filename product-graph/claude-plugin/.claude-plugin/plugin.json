@@ -1,0 +1,7 @@
+{
+  "name": "pg",
+  "version": "0.1.0",
+  "description": "The product graph inside Claude Code: what a file is for, what a change breaks, and a small slice of context in place of the codebase.",
+  "author": {"name": "Brendan Shields"},
+  "keywords": ["product-graph", "ontology", "repo-map", "blast-radius"]
+}
