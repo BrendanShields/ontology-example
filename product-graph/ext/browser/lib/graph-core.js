@@ -18,14 +18,15 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  // Same palette as the explorer (viz/index.html), so a type looks the same everywhere.
+  // Same palette as the explorer (viz/index.html): one colour per layer of the ontology.
+  const LAYER = { intent: '#257de0', code: '#f47230', ownership: '#00a383', change: '#6a4ce2', signals: '#ec4647' };
   const TYPE_COLOR = {
-    Product: '#5a6072', Feature: '#1240e0', Capability: '#4f7cff', CapabilityConcept: '#7a3cf0',
-    Service: '#00a37a', Module: '#5f9e82', IntegrationEvent: '#e08a00', Topic: '#e08a00',
-    Owner: '#a05a2c', Ownership: '#c79a6d', Release: '#5a6072', Change: '#8a93a8',
-    Incident: '#e0115f', Signal: '#ff4f8b',
+    Product: LAYER.intent, Feature: LAYER.intent, Capability: LAYER.intent, CapabilityConcept: LAYER.intent,
+    Service: LAYER.code, Module: LAYER.code, Dependency: LAYER.code, Topic: LAYER.code, IntegrationEvent: LAYER.code,
+    Owner: LAYER.ownership, Ownership: LAYER.ownership, Release: LAYER.change, Change: LAYER.change,
+    Incident: LAYER.signals, Signal: LAYER.signals,
   };
-  const KIND_COLOR = { class: '#7a3cf0', slot: '#4f7cff', question: '#e08a00', enum: '#5a6072' };
+  const KIND_COLOR = { class: '#5a6072', slot: '#5a6072', question: '#5a6072', enum: '#5a6072' };
 
   // An edge read backwards, from its target: "Capability implemented by Service"
   // reads "Service implements Capability".

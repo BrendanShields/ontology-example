@@ -271,9 +271,10 @@ const ICON = {
   Signal: 'pulse', Topic: 'broadcast', IntegrationEvent: 'broadcast', class: 'symbol-class', slot: 'symbol-field', question: 'question',
 };
 const ICON_COLOR = {
-  Feature: 'charts.blue', Capability: 'charts.blue', Service: 'charts.green', Module: 'charts.green',
-  Incident: 'charts.red', Signal: 'charts.red', Topic: 'charts.orange', IntegrationEvent: 'charts.orange',
-  CapabilityConcept: 'charts.purple', class: 'charts.purple', Owner: 'charts.yellow',
+  Product: 'charts.blue', Feature: 'charts.blue', Capability: 'charts.blue', CapabilityConcept: 'charts.blue',
+  Service: 'charts.orange', Module: 'charts.orange', Topic: 'charts.orange', IntegrationEvent: 'charts.orange',
+  Owner: 'charts.green', Ownership: 'charts.green', Release: 'charts.purple', Change: 'charts.purple',
+  Incident: 'charts.red', Signal: 'charts.red',
 };
 const iconFor = (t) => new vscode.ThemeIcon(ICON[t] || 'circle-outline', ICON_COLOR[t] ? new vscode.ThemeColor(ICON_COLOR[t]) : undefined);
 
