@@ -33,7 +33,9 @@ pg/summarise.py                  small model summarises files, then services; pr
 pg/route_eval.py, pg/harness.py  routing accuracy; the paired cost test (the stop gate)
 pg/export_training.py            Phase 4: accepted model calls -> chat-format training set
 pg/viz_export.py                 graphs + every question's answers -> viz/data.js
-viz/index.html                   the explorer: open in a browser, no server needed
+pg/ontology_docs.py              class and field definitions for the explorer's ontology view
+viz/index.html                   the explorer, no server needed: overview, product map, blast radius,
+                                 add a feature, incidents, changes, inferences, ontology, with vs without
 cq/CQ-*.rq                       the competency questions
 harness/                         paired-run tasks, routing eval cases
 tests/                           pins every answer worked out by hand
