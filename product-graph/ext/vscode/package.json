@@ -1,0 +1,74 @@
+{
+  "name": "product-graph",
+  "displayName": "Product Graph",
+  "description": "Keeps the product graph in view while you code: hover any ontology term or product node for its definition and neighbourhood, jump to where it is defined, and see which feature, capability, service and owner a file belongs to.",
+  "version": "0.1.0",
+  "publisher": "onto",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages", "Visualization", "Other"],
+  "keywords": ["ontology", "knowledge graph", "SHACL", "LinkML", "product"],
+  "icon": "media/icon.png",
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "productGraph.find", "title": "Find node…", "category": "Product Graph", "icon": "$(search)" },
+      { "command": "productGraph.showFile", "title": "Show where this file sits", "category": "Product Graph", "icon": "$(type-hierarchy)" },
+      { "command": "productGraph.show", "title": "Show node", "category": "Product Graph" },
+      { "command": "productGraph.openSource", "title": "Go to definition in the graph sources", "category": "Product Graph" },
+      { "command": "productGraph.openExplorer", "title": "Open the graph explorer", "category": "Product Graph", "icon": "$(graph)" },
+      { "command": "productGraph.reload", "title": "Reload terms", "category": "Product Graph", "icon": "$(refresh)" }
+    ],
+    "keybindings": [
+      { "command": "productGraph.find", "key": "ctrl+alt+g", "mac": "cmd+alt+g" },
+      { "command": "productGraph.showFile", "key": "ctrl+alt+m", "mac": "cmd+alt+m", "when": "editorTextFocus" }
+    ],
+    "viewsContainers": {
+      "activitybar": [ { "id": "productGraph", "title": "Product Graph", "icon": "media/activity.svg" } ]
+    },
+    "views": {
+      "productGraph": [
+        { "id": "productGraph.file", "name": "This file" },
+        { "id": "productGraph.browse", "name": "Browse" }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        { "command": "productGraph.find", "when": "view == productGraph.browse", "group": "navigation" },
+        { "command": "productGraph.openExplorer", "when": "view == productGraph.browse", "group": "navigation" },
+        { "command": "productGraph.reload", "when": "view == productGraph.browse", "group": "navigation" },
+        { "command": "productGraph.showFile", "when": "view == productGraph.file", "group": "navigation" }
+      ],
+      "commandPalette": [
+        { "command": "productGraph.show", "when": "false" },
+        { "command": "productGraph.openSource", "when": "false" }
+      ]
+    },
+    "configuration": {
+      "title": "Product Graph",
+      "properties": {
+        "productGraph.termsFile": {
+          "type": "string", "default": "",
+          "description": "Path to terms.json (written by pg/term_index.py). Empty: the first **/ext/terms.json in the workspace."
+        },
+        "productGraph.repositories": {
+          "type": "object", "default": {}, "additionalProperties": { "type": "string" },
+          "description": "Map a workspace folder (absolute path or folder name) to a project in the graph, e.g. {\"opentelemetry-demo\": \"otel-demo\"}. Without it the project is found from the folder's git remote, then from which project's module paths exist."
+        },
+        "productGraph.underline": { "type": "boolean", "default": true, "description": "Underline graph terms in the editor." },
+        "productGraph.matchLabels": {
+          "type": "string", "enum": ["markdown", "always", "never"], "default": "markdown",
+          "description": "Also match human names such as \"Place order\" (not only ids such as otel:capability/place-order)."
+        },
+        "productGraph.codeLens": { "type": "boolean", "default": true, "description": "Show where a file sits in the product above its first line." },
+        "productGraph.hoverPicture": { "type": "boolean", "default": true, "description": "Show the node's neighbourhood as a picture in hovers." }
+      }
+    }
+  },
+  "scripts": {
+    "sync": "node ../scripts/sync-core.js",
+    "test": "node --test test/*.test.js",
+    "package": "npx --yes @vscode/vsce package --no-dependencies"
+  }
+}

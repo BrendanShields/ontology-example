@@ -1,0 +1,11 @@
+{
+  "name": "product-graph-ext",
+  "private": true,
+  "description": "Editor and browser extensions for the product graph. See README.md.",
+  "scripts": {
+    "sync": "node scripts/sync-core.js",
+    "test": "node --test test/*.test.js vscode/test/*.test.js",
+    "package:vscode": "cd vscode && npx --yes @vscode/vsce package --no-dependencies --allow-missing-repository",
+    "package:browser": "cd browser && zip -qr ../product-graph-browser.zip . -x '*.DS_Store'"
+  }
+}
