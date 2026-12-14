@@ -1,0 +1,24 @@
+# CQ-03: Which features did an incident touch?
+# bind: incident=incident/{}
+#
+# Pilot question Q3. A feature is touched when its failure rate during the
+# incident is above its own baseline rate (a window with no incident) by more
+# than two points. "exposed" says whether the graph predicted it: one of the
+# feature's capabilities is implemented by a service whose code reads the flag
+# that triggered the incident.
+PREFIX pg: <https://onto.example/ontology/product/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?feature ?failed ?observed ?rate ?baseline_rate ?exposed WHERE {
+  ?sig pg:part_of_incident ?incident ; pg:tagged_to ?f ; pg:count ?failed ; pg:out_of ?observed .
+  ?f a pg:Feature ; rdfs:label ?feature .
+  OPTIONAL {
+    ?b pg:tagged_to ?f ; pg:count ?bc ; pg:out_of ?bo .
+    FILTER NOT EXISTS { ?b pg:part_of_incident ?other }
+  }
+  BIND(?failed / ?observed AS ?rate)
+  BIND(COALESCE(?bc / ?bo, 0) AS ?baseline_rate)
+  FILTER(?rate - ?baseline_rate > 0.02)
+  BIND(EXISTS { ?incident pg:affects ?svc . ?f pg:delivers/pg:implemented_by ?svc } AS ?exposed)
+}
+ORDER BY DESC(?rate - ?baseline_rate)

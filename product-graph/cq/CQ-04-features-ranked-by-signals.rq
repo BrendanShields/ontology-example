@@ -1,0 +1,20 @@
+# CQ-04: Which features drew the most production signals in a window?
+# bind: incident=incident/{}
+#
+# Pilot question Q4, with the scenario window in place of "the last 30 days".
+# Features are ranked by failures above what their baseline rate predicts, so a
+# feature that always fails (the shopping assistant, which is not deployed in
+# the pilot) does not crowd out a new problem.
+PREFIX pg: <https://onto.example/ontology/product/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?feature ?failed ?observed ?excess WHERE {
+  ?sig pg:part_of_incident ?incident ; pg:tagged_to ?f ; pg:count ?failed ; pg:out_of ?observed .
+  ?f a pg:Feature ; rdfs:label ?feature .
+  OPTIONAL {
+    ?b pg:tagged_to ?f ; pg:count ?bc ; pg:out_of ?bo .
+    FILTER NOT EXISTS { ?b pg:part_of_incident ?other }
+  }
+  BIND(ROUND(?failed - COALESCE(?bc / ?bo, 0) * ?observed) AS ?excess)
+}
+ORDER BY DESC(?excess) ?feature

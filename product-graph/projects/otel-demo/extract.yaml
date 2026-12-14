@@ -1,0 +1,32 @@
+# How pg/extract.py reads this project. Hand-written; the only project-specific code knowledge.
+prefix: "otel:"
+compose_files: [compose.yaml, compose.full.yaml, compose.agent.yaml]
+# Observability and tooling containers, not part of the product.
+ignore_services: [otel-collector, jaeger, grafana, prometheus, opensearch, frontend-proxy, load-generator,
+                  flagd-ui, telemetry-docs, opamp-server, llm, react-native-app, traceloop]
+service_paths:
+  astronomy-db: src/postgresql
+service_kinds:
+  astronomy-db: datastore
+  valkey-cart: datastore
+  kafka: broker
+  flagd: flag_service
+  image-provider: infrastructure
+# An address variable a service reads names the service it depends on, and how.
+address_variables:
+  AD_ADDR: [ad, grpc]
+  CART_ADDR: [cart, grpc]
+  CHECKOUT_ADDR: [checkout, grpc]
+  CURRENCY_ADDR: [currency, grpc]
+  EMAIL_ADDR: [email, http]
+  PAYMENT_ADDR: [payment, grpc]
+  PRODUCT_CATALOG_ADDR: [product-catalog, grpc]
+  RECOMMENDATION_ADDR: [recommendation, grpc]
+  SHIPPING_ADDR: [shipping, grpc]
+  QUOTE_ADDR: [quote, http]
+  KAFKA_ADDR: [kafka, messaging]
+  VALKEY_ADDR: [valkey-cart, database]
+  DB_CONNECTION_STRING: [astronomy-db, database]
+  FLAGD_HOST: [flagd, feature_flags]
+namespace: "https://onto.example/projects/otel-demo/"
+flag_file: src/flagd/demo.flagd.json

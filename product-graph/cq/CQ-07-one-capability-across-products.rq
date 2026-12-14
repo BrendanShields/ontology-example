@@ -1,0 +1,22 @@
+# CQ-07: How does each product implement a shared capability?
+# bind: concept=core:capability/{}
+# scope: all projects
+#
+# Phase 3's cross-project question. The concept is in the core vocabulary
+# (ontology/concepts.yaml); each project's Capability names it. One query, no
+# per-project code.
+PREFIX pg: <https://onto.example/ontology/product/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?product ?capability ?entry ?entry_language ?services WHERE {
+  ?cap pg:concept ?concept ; rdfs:label ?capability ; pg:entry_service ?e .
+  ?p pg:has_capability ?cap ; rdfs:label ?product .
+  ?e rdfs:label ?entry .
+  OPTIONAL { ?e pg:language ?entry_language }
+  {
+    SELECT ?cap (GROUP_CONCAT(?sl; separator=", ") AS ?services) WHERE {
+      ?cap pg:implemented_by ?s . ?s rdfs:label ?sl ; pg:service_kind "application" .
+    } GROUP BY ?cap
+  }
+}
+ORDER BY ?product

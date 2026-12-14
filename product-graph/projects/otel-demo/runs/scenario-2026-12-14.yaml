@@ -1,0 +1,16 @@
+windows:
+- name: baseline
+  start: '2026-12-14T04:25:12.509486+00:00'
+  end: '2026-12-14T04:30:12.509659+00:00'
+  flags: {}
+- name: payment-50
+  start: '2026-12-14T04:30:22.511646+00:00'
+  end: '2026-12-14T04:35:22.511884+00:00'
+  flags:
+    paymentFailure: 50%
+- name: cart25-pay10
+  start: '2026-12-14T04:35:32.514372+00:00'
+  end: '2026-12-14T04:45:32.514535+00:00'
+  flags:
+    cartFailure: 25%
+    paymentFailure: 10%

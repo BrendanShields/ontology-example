@@ -1,0 +1,231 @@
+# Authored product layer for the OTel Demo at 3.2.0: products, features, capabilities
+# and ownership. Services, modules, dependencies and changes come from generated.yaml.
+capabilities:
+- id: otel:capability/browse-catalog
+  label: Browse catalog
+  origin: person
+  implemented_by:
+  - otel:service/frontend
+  - otel:service/product-catalog
+  - otel:service/image-provider
+  entry_service: otel:service/frontend
+  concept: core:capability/browse-catalog
+- id: otel:capability/recommend-products
+  label: Recommend products
+  origin: person
+  implemented_by:
+  - otel:service/recommendation
+  - otel:service/product-catalog
+  entry_service: otel:service/recommendation
+  concept: core:capability/recommend-products
+- id: otel:capability/serve-ads
+  label: Serve ads
+  origin: person
+  implemented_by:
+  - otel:service/ad
+  entry_service: otel:service/ad
+- id: otel:capability/manage-cart
+  label: Manage cart
+  origin: person
+  implemented_by:
+  - otel:service/cart
+  - otel:service/valkey-cart
+  entry_service: otel:service/cart
+  concept: core:capability/manage-cart
+- id: otel:capability/convert-currency
+  label: Convert currency
+  origin: person
+  implemented_by:
+  - otel:service/currency
+  entry_service: otel:service/currency
+- id: otel:capability/quote-shipping
+  label: Quote shipping
+  origin: person
+  implemented_by:
+  - otel:service/shipping
+  - otel:service/quote
+  entry_service: otel:service/shipping
+- id: otel:capability/place-order
+  label: Place order
+  origin: person
+  implemented_by:
+  - otel:service/checkout
+  - otel:service/cart
+  - otel:service/product-catalog
+  - otel:service/currency
+  - otel:service/shipping
+  - otel:service/payment
+  - otel:service/email
+  entry_service: otel:service/checkout
+  concept: core:capability/place-order
+- id: otel:capability/confirm-order
+  label: Confirm order
+  origin: person
+  implemented_by:
+  - otel:service/email
+  entry_service: otel:service/email
+- id: otel:capability/screen-fraud
+  label: Screen orders for fraud
+  origin: person
+  implemented_by:
+  - otel:service/fraud-detection
+  - otel:service/kafka
+  entry_service: otel:service/fraud-detection
+- id: otel:capability/record-orders
+  label: Record orders
+  origin: person
+  implemented_by:
+  - otel:service/accounting
+  - otel:service/kafka
+  entry_service: otel:service/accounting
+- id: otel:capability/answer-shoppers
+  label: Answer shopper questions
+  origin: person
+  implemented_by:
+  - otel:service/chatbot
+  - otel:service/agent
+  - otel:service/mcp
+  entry_service: otel:service/chatbot
+  concept: core:capability/answer-shoppers
+- id: otel:capability/take-payment
+  label: Take payment
+  origin: person
+  implemented_by:
+  - otel:service/payment
+  entry_service: otel:service/payment
+  concept: core:capability/take-payment
+features:
+- id: otel:feature/browse-catalog
+  label: Product pages
+  origin: person
+  delivers:
+  - otel:capability/browse-catalog
+- id: otel:feature/recommend-products
+  label: You may also like
+  origin: person
+  delivers:
+  - otel:capability/recommend-products
+- id: otel:feature/serve-ads
+  label: Banner ads
+  origin: person
+  delivers:
+  - otel:capability/serve-ads
+- id: otel:feature/manage-cart
+  label: Shopping cart
+  origin: person
+  delivers:
+  - otel:capability/manage-cart
+- id: otel:feature/convert-currency
+  label: Prices in my currency
+  origin: person
+  delivers:
+  - otel:capability/convert-currency
+- id: otel:feature/quote-shipping
+  label: Shipping estimate
+  origin: person
+  delivers:
+  - otel:capability/quote-shipping
+- id: otel:feature/place-order
+  label: Checkout
+  origin: person
+  delivers:
+  - otel:capability/place-order
+- id: otel:feature/confirm-order
+  label: Order confirmation email
+  origin: person
+  delivers:
+  - otel:capability/confirm-order
+- id: otel:feature/answer-shoppers
+  label: Shopping assistant
+  origin: person
+  delivers:
+  - otel:capability/answer-shoppers
+products:
+- id: otel:product
+  label: OpenTelemetry Demo (Astronomy Shop)
+  origin: person
+  repository: https://github.com/open-telemetry/opentelemetry-demo
+  has_feature:
+  - otel:feature/browse-catalog
+  - otel:feature/recommend-products
+  - otel:feature/serve-ads
+  - otel:feature/manage-cart
+  - otel:feature/convert-currency
+  - otel:feature/quote-shipping
+  - otel:feature/place-order
+  - otel:feature/confirm-order
+  - otel:feature/answer-shoppers
+  has_capability:
+  - otel:capability/browse-catalog
+  - otel:capability/recommend-products
+  - otel:capability/serve-ads
+  - otel:capability/manage-cart
+  - otel:capability/convert-currency
+  - otel:capability/quote-shipping
+  - otel:capability/place-order
+  - otel:capability/confirm-order
+  - otel:capability/screen-fraud
+  - otel:capability/record-orders
+  - otel:capability/answer-shoppers
+  - otel:capability/take-payment
+owners:
+- id: otel:owner/demo-approvers
+  label: '@open-telemetry/demo-approvers'
+  origin: manifest
+  owner_kind: team
+  evidence:
+  - .github/CODEOWNERS
+- id: otel:owner/jack-berg
+  label: jack-berg
+  origin: manifest
+  owner_kind: person
+  evidence:
+  - .github/component_owners.yml
+- id: otel:owner/mateuszrzeszutek
+  label: mateuszrzeszutek
+  origin: manifest
+  owner_kind: person
+  evidence:
+  - .github/component_owners.yml
+- id: otel:owner/trask
+  label: trask
+  origin: manifest
+  owner_kind: person
+  evidence:
+  - .github/component_owners.yml
+ownerships:
+- id: otel:ownership/default
+  label: Everything
+  origin: manifest
+  path_pattern: '*'
+  owned_by:
+  - otel:owner/demo-approvers
+  precedence: 0
+  is_fallback: true
+  evidence:
+  - .github/CODEOWNERS
+- id: otel:ownership/ad
+  label: Ad service
+  origin: manifest
+  path_pattern: src/ad/**
+  owned_by:
+  - otel:owner/jack-berg
+  - otel:owner/mateuszrzeszutek
+  - otel:owner/trask
+  precedence: 10
+  is_fallback: false
+  evidence:
+  - .github/component_owners.yml
+topics:
+- id: otel:topic/orders
+  label: orders
+  origin: person
+  published_by:
+  - otel:service/checkout
+  consumed_by:
+  - otel:service/accounting
+  - otel:service/fraud-detection
+  evidence:
+  - src/checkout/kafka/producer.go:25
+  - src/fraud-detection/src/main/kotlin/frauddetection/main.kt:29
+  - src/accounting/Consumer.cs:31

@@ -1,0 +1,19 @@
+# CQ-05: What changed in the code behind a feature in a release?
+# bind: feature=feature/{}
+# bind: release=release/{}
+#
+# Pilot question Q5. Dependency bumps and chores are left out; the change kind
+# comes from the commit message.
+PREFIX pg: <https://onto.example/ontology/product/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT DISTINCT ?service ?kind ?pr ?summary WHERE {
+  ?feature pg:delivers ?capability .
+  ?capability pg:implemented_by ?svc .
+  ?svc pg:built_from ?module ; rdfs:label ?service .
+  ?change pg:touches ?module ; pg:in_release ?release ;
+          pg:change_kind ?kind ; pg:summary ?summary .
+  FILTER(?kind IN ("feature", "fix"))
+  OPTIONAL { ?change pg:pull_request ?pr }
+}
+ORDER BY ?service ?pr

@@ -1,0 +1,100 @@
+# Authored product layer for dotnet/eShop at f75cb1d (30 November 2026).
+products:
+- id: eshop:product
+  label: eShop reference application
+  origin: person
+  repository: https://github.com/dotnet/eShop
+  has_feature:
+  - eshop:feature/browse-catalog
+  - eshop:feature/manage-cart
+  - eshop:feature/place-order
+  - eshop:feature/sign-in
+  - eshop:feature/notify-order-events
+  has_capability:
+  - eshop:capability/browse-catalog
+  - eshop:capability/manage-cart
+  - eshop:capability/place-order
+  - eshop:capability/take-payment
+  - eshop:capability/sign-in
+  - eshop:capability/notify-order-events
+features:
+- id: eshop:feature/browse-catalog
+  label: Catalog pages
+  origin: person
+  delivers:
+  - eshop:capability/browse-catalog
+- id: eshop:feature/manage-cart
+  label: Shopping basket
+  origin: person
+  delivers:
+  - eshop:capability/manage-cart
+- id: eshop:feature/place-order
+  label: Checkout
+  origin: person
+  delivers:
+  - eshop:capability/place-order
+- id: eshop:feature/sign-in
+  label: Sign in
+  origin: person
+  delivers:
+  - eshop:capability/sign-in
+- id: eshop:feature/notify-order-events
+  label: Order webhooks
+  origin: person
+  delivers:
+  - eshop:capability/notify-order-events
+capabilities:
+- id: eshop:capability/browse-catalog
+  label: Browse catalog
+  origin: person
+  implemented_by:
+  - eshop:service/webapp
+  - eshop:service/catalog-api
+  - eshop:service/catalogdb
+  entry_service: eshop:service/webapp
+  concept: core:capability/browse-catalog
+- id: eshop:capability/manage-cart
+  label: Manage basket
+  origin: person
+  implemented_by:
+  - eshop:service/webapp
+  - eshop:service/basket-api
+  - eshop:service/redis
+  entry_service: eshop:service/basket-api
+  concept: core:capability/manage-cart
+- id: eshop:capability/place-order
+  label: Place order
+  origin: person
+  implemented_by:
+  - eshop:service/webapp
+  - eshop:service/ordering-api
+  - eshop:service/orderingdb
+  - eshop:service/order-processor
+  - eshop:service/eventbus
+  entry_service: eshop:service/ordering-api
+  concept: core:capability/place-order
+- id: eshop:capability/take-payment
+  label: Take payment
+  origin: person
+  implemented_by:
+  - eshop:service/payment-processor
+  - eshop:service/eventbus
+  entry_service: eshop:service/payment-processor
+  concept: core:capability/take-payment
+- id: eshop:capability/sign-in
+  label: Sign in
+  origin: person
+  implemented_by:
+  - eshop:service/identity-api
+  - eshop:service/identitydb
+  entry_service: eshop:service/identity-api
+  concept: core:capability/sign-in
+- id: eshop:capability/notify-order-events
+  label: Send order webhooks
+  origin: person
+  implemented_by:
+  - eshop:service/webhooks-api
+  - eshop:service/webhooksdb
+  - eshop:service/webhooksclient
+  entry_service: eshop:service/webhooks-api
+  concept: core:capability/notify-order-events

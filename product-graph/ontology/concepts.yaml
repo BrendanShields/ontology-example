@@ -1,0 +1,14 @@
+# The shared capability vocabulary: one CapabilityConcept per thing a product can
+# do that more than one project names. Written by people, owned by the core
+# ontology's owner. A project maps each of its Capabilities to one of these, or
+# to none. A new concept is added here only through the promotion rule
+# (pg/ontology_check.py lists candidates).
+concepts:
+  - {id: "core:capability/browse-catalog", label: Browse catalog, origin: person}
+  - {id: "core:capability/manage-cart", label: Manage cart, origin: person}
+  - {id: "core:capability/place-order", label: Place order, origin: person}
+  - {id: "core:capability/take-payment", label: Take payment, origin: person}
+  - {id: "core:capability/recommend-products", label: Recommend products, origin: person}
+  - {id: "core:capability/answer-shoppers", label: Answer shopper questions, origin: person}
+  - {id: "core:capability/sign-in", label: Sign in, origin: person}
+  - {id: "core:capability/notify-order-events", label: Notify about order events, origin: person}

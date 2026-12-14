@@ -1,0 +1,20 @@
+# CQ-02: What depends on a service, and what does it depend on?
+# bind: service=service/{}
+#
+# Pilot question Q2. Each row says how the dependency is known: from the code
+# (parser) or only from a deploy manifest (manifest).
+PREFIX pg: <https://onto.example/ontology/product/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?direction ?other ?kind ?origin WHERE {
+  {
+    ?dep pg:target_service ?service ; pg:source_service ?o .
+    BIND("called_by" AS ?direction)
+  } UNION {
+    ?dep pg:source_service ?service ; pg:target_service ?o .
+    BIND("calls" AS ?direction)
+  }
+  ?dep pg:dependency_kind ?kind ; pg:origin ?origin .
+  ?o rdfs:label ?other .
+}
+ORDER BY ?direction ?other

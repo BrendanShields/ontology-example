@@ -1,0 +1,16 @@
+# How pg/signals.py tags telemetry for this project. Hand-written.
+#
+# A trace is tagged to the Feature its root span served: the load generator's
+# task name, or the route the browser or proxy received. Rules are tried in
+# order against "<root span name> <root route>". A rule that matches tags with
+# confidence 1.0. A failed trace no rule matches goes to the review queue
+# (build/review-queue.jsonl) for a person, or later the small model.
+feature_routes:
+  - {pattern: "^user_checkout|/api/checkout", feature: place-order}
+  - {pattern: "^user_(add_to|view)_cart|^browser_add_to_cart|/api/cart", feature: manage-cart}
+  - {pattern: "^user_get_recommendations|/api/recommendations", feature: recommend-products}
+  - {pattern: "^user_get_ads|/api/data", feature: serve-ads}
+  - {pattern: "^browser_change_currency|/api/currency", feature: convert-currency}
+  - {pattern: "/api/shipping", feature: quote-shipping}
+  - {pattern: "^user_ask_agent|/prompt", feature: answer-shoppers}
+  - {pattern: "^user_(browse_product|index|session_start)|/api/products|GET /(\\?.*)?$|^documentLoad", feature: browse-catalog}

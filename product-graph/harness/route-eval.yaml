@@ -1,0 +1,17 @@
+# Questions in plain words and the query they should route to (pg/route_eval.py).
+# Measures the small model's routing accuracy and escalation rate.
+project: otel-demo
+cases:
+  - {q: "Which services are involved when someone checks out?", cq: CQ-01, bind: {capability: place-order}}
+  - {q: "what runs the recommendations", cq: CQ-01, bind: {capability: recommend-products}}
+  - {q: "What calls the product catalog, and what does it call?", cq: CQ-02, bind: {service: product-catalog}}
+  - {q: "blast radius if I change the cart service", cq: CQ-02, bind: {service: cart}}
+  - {q: "Which features broke during the payment-50 incident?", cq: CQ-03, bind: {incident: payment-50}}
+  - {q: "rank features by errors in the cart25-pay10 window", cq: CQ-04, bind: {incident: cart25-pay10}}
+  - {q: "What changed behind the checkout feature in 3.2.0?", cq: CQ-05, bind: {feature: place-order, release: "3.2.0"}}
+  - {q: "what's new in the shopping cart this release (3.2.0)", cq: CQ-05, bind: {feature: manage-cart, release: "3.2.0"}}
+  - {q: "Who owns src/ad/src/main/java/oteldemo/AdService.java?", cq: CQ-06, bind: {path: src/ad/src/main/java/oteldemo/AdService.java}}
+  - {q: "who do I ask about src/cart/src/services/CartService.cs", cq: CQ-06, bind: {path: src/cart/src/services/CartService.cs}}
+  - {q: "How do our products each implement placing an order?", cq: CQ-07, bind: {concept: place-order}}
+  - {q: "What is the p99 latency of the frontend?", cq: none, bind: {}}
+  - {q: "Write me a poem about Kafka", cq: none, bind: {}}

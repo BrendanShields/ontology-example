@@ -1,0 +1,23 @@
+# Paired-run tasks for the cost test (step 3, the stop gate). Each is asked of a
+# coding agent working in the OTel Demo checkout at 3.2.0, once with the graph
+# and once without. A run succeeds when its final answer contains every
+# required fact (case-insensitive); the facts come from pilot-questions.md.
+tasks:
+  - id: T1-place-order
+    prompt: Which services take part when a shopper places an order, and which one coordinates it? Answer with service names.
+    required: [checkout, cart, payment, shipping, currency, email, product-catalog]
+  - id: T2-catalog-dependents
+    prompt: I'm about to change the product-catalog service's API. Which services call it?
+    required: [frontend, checkout, recommendation]
+  - id: T3-ad-owner
+    prompt: Who should review a change to src/ad/src/main/java/oteldemo/AdService.java?
+    required: [jack-berg, mateuszrzeszutek, trask]
+  - id: T4-payment-flag
+    prompt: If the paymentFailure feature flag is switched on, which user-facing feature breaks, and which service reads the flag?
+    required: [checkout, payment]
+  - id: T5-kafka-consumers
+    prompt: What consumes the orders that checkout publishes to Kafka?
+    required: [fraud-detection, accounting]
+  - id: T6-checkout-changes
+    prompt: Which pull requests changed the checkout service itself between releases 3.1.0 and 3.2.0, leaving out dependency bumps?
+    required: ["4034", "4107", "4261", "4336", "4449"]

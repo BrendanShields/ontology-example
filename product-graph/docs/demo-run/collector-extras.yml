@@ -1,0 +1,14 @@
+# product-graph pilot: write traces and logs to files for pg/signals.py.
+exporters:
+  file/traces:
+    path: /otel-out/traces.jsonl
+  file/logs:
+    path: /otel-out/logs.jsonl
+service:
+  pipelines:
+    traces:
+      exporters: [span_metrics, file/traces]
+    logs:
+      exporters: [file/logs]
+    metrics:
+      exporters: [debug]

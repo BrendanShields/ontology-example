@@ -1,0 +1,36 @@
+# The OTel Demo's project ontology (L2). Extends the core, never redefines it.
+id: https://onto.example/projects/otel-demo/ontology
+name: otel_demo
+title: OTel Demo project ontology
+version: 0.1.0
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pg: https://onto.example/ontology/product/
+  otelo: https://onto.example/projects/otel-demo/ontology/
+  otel: https://onto.example/projects/otel-demo/
+  core: https://onto.example/core/
+  rdfs: http://www.w3.org/2000/01/rdf-schema#
+default_prefix: otelo
+default_range: string
+imports:
+  - linkml:types
+  - ../../ontology/product
+
+classes:
+  Topic:
+    is_a: Node
+    aliases: [message, kafka topic]
+    description: A Kafka topic. Checkout publishes each placed order to one; back-office services consume it.
+    slots: [published_by, consumed_by]
+    slot_usage:
+      published_by: {required: true}
+
+  ProjectGraph:
+    is_a: Graph
+    tree_root: true
+    attributes:
+      topics: {range: Topic, multivalued: true, inlined_as_list: true}
+
+slots:
+  published_by: {range: Service, multivalued: true}
+  consumed_by: {range: Service, multivalued: true}

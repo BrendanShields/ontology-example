@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product graph explorer</title>
+<meta name="claude:search" content="Shows how a product graph built from code, product files and production telemetry helps a coding agent, with measured metrics from a pilot on the OpenTelemetry Demo and eShop. Views walk through the agent workflow, replay agent tasks with the slice each gets, work out the blast radius of a change, brief someone adding a feature, map features to services with error rates, and explore the raw graph. A dashboard and graph browser in one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#5a6072,#9aa2b8);--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d5dcf2,#252d4d);--cobalt:#1240e0;--link:light-dark(#1240e0,#8aa6ff);--hit:light-dark(#e0115f,#ff4f8b);--ok:light-dark(#00875f,#3ddc9a);--warn:light-dark(#b45c00,#ffb057);--bad:light-dark(#c4104f,#ff6b9b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1}
+header{background:var(--cobalt);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+header h1{font-size:22px;font-weight:700;margin-inline-end:auto}
+nav{display:flex;flex-wrap:wrap;gap:2px}
+nav a{color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:0 12px;min-height:40px;display:flex;align-items:center;border-radius:6px}
+nav a[aria-current=page]{background:#fff;color:var(--cobalt)}
+.seg{display:flex;border:1px solid #ffffff80;border-radius:8px;overflow:hidden}
+.seg button{background:none;border:0;color:#fff;font:600 13px Inter,sans-serif;padding:0 12px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:var(--cobalt)}
+.view{display:none;flex:1;min-height:0}
+.view.on{display:block;overflow:auto}
+#explore.on{display:grid}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+.lead{font-size:clamp(28px,4vw,44px);font-family:"Space Grotesk",sans-serif;font-weight:700;line-height:1.05;margin:0 0 10px}
+.sub{color:var(--mute);max-width:70ch;margin:0 0 20px}
+h2.sec{font-size:24px;margin:36px 0 6px}
+p.sec{color:var(--mute);margin:0 0 14px;max-width:75ch}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 12px;min-height:40px;cursor:pointer;font-size:14px}
+.btn:hover{border-color:var(--cobalt)}
+.btn.pri{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
+select,input[type=search]{background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 10px;font-size:16px;max-width:100%}
+label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.link{background:none;border:0;padding:0;color:var(--link);cursor:pointer;text-align:start;font-size:inherit;text-decoration:underline;text-underline-offset:2px}
+.note{font-size:13px;color:var(--mute)}
+.empty{color:var(--mute);font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:start;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mute);font-size:13px}
+pre{background:var(--zone);padding:12px;border-radius:6px;font-size:12.5px;overflow-x:auto;margin:6px 0}
+details summary{cursor:pointer;color:var(--link);font-size:14px;min-height:32px;display:flex;align-items:center}
+.badge{display:inline-block;font-size:12px;border-radius:4px;padding:1px 7px;background:var(--bg);border:1px solid var(--line);margin:0 4px 4px 0;white-space:nowrap}
+.badge.m{border-color:var(--ok);color:var(--ok)}
+.badge.p{border-color:var(--warn);color:var(--warn)}
+.tag{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:2px 10px;font-size:13px;margin:0 4px 6px 0}
+.tag i{width:9px;height:9px;border-radius:50%;flex:none}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.step{background:var(--zone);border-radius:8px;padding:14px}
+.step h3{font-size:17px;margin-bottom:6px}
+.step p{margin:0;font-size:14px;color:var(--mute)}
+.step b{display:block;font-family:"Space Grotesk",sans-serif;font-size:26px;color:var(--ink);margin-top:8px;line-height:1.1}
+.step small{font-size:12px;color:var(--mute)}
+.step.agent{background:var(--cobalt)}.step.agent h3,.step.agent p,.step.agent small,.step.agent b{color:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:14px}
+.tile b{display:block;font-family:"Space Grotesk",sans-serif;font-size:34px;line-height:1.05}
+.tile span{font-size:14px}
+.tile .note{margin-top:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.card h3{font-size:19px}
+.card ol{margin:0;padding-inline-start:20px;font-size:14px}
+.card .q{font-size:13px;color:var(--mute)}
+.card .go{margin-top:auto;align-self:start}
+.bars .row{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 7em;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.bars .bar{height:14px;background:var(--zone);border-radius:3px;overflow:hidden}
+.bars .bar i{display:block;height:100%;background:var(--cobalt)}
+.bars .row.slice .bar i{background:var(--ok)}
+.bars .row.repo .bar i{background:var(--mute)}
+.bars .num{text-align:end;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:20px}
+.tasks{display:flex;flex-direction:column;gap:6px}
+.tasks button{overflow-wrap:anywhere;text-align:start;background:var(--zone);border:2px solid transparent;border-radius:8px;padding:10px 12px;cursor:pointer;font-size:14px}
+.tasks button[aria-pressed=true]{border-color:var(--cobalt)}
+.tasks button b{display:block;font-size:13px;color:var(--mute);font-weight:600}
+.pipe .st{border-inline-start:3px solid var(--cobalt);padding:0 0 18px 18px;position:relative}
+.pipe .st::before{content:"";position:absolute;left:-9px;top:2px;width:15px;height:15px;border-radius:50%;background:var(--bg);border:3px solid var(--cobalt)}
+.pipe .st:last-child{border-color:transparent}
+.pipe h3{font-size:16px;margin-bottom:4px}
+.fact{display:inline-flex;align-items:center;gap:4px;font-size:13px;border-radius:14px;padding:2px 10px;margin:0 4px 4px 0;border:1px solid}
+.fact.y{color:var(--ok);border-color:var(--ok)}.fact.n{color:var(--bad);border-color:var(--bad)}
+.ring{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin-top:14px}
+.ring section{background:var(--zone);border-radius:8px;padding:12px}
+.ring h3{font-size:15px;margin-bottom:8px}
+.ring h3 span{color:var(--mute);font-weight:500}
+.ring ul{list-style:none;margin:0;padding:0;font-size:14px}
+.ring li{padding:3px 0}
+.ring li>span:first-child{margin-inline-end:6px}
+.ring li small{color:var(--mute);font-size:12px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.controls>div{min-width:min(100%,240px)}
+.callout{border-inline-start:4px solid var(--cobalt);background:var(--zone);padding:12px 14px;border-radius:0 8px 8px 0;margin-top:14px;font-size:15px}
+.heat td.c{text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.svc{display:inline-block;font-size:12.5px;padding:2px 8px;border-radius:12px;margin:0 4px 4px 0;border:1px solid var(--line)}
+.svc.entry{font-weight:700;border-width:2px}
+#explore{grid-template-columns:300px minmax(0,1fr) 320px;height:100%}
+#explore aside{background:var(--zone);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+#explore aside h2{font-size:17px;margin-bottom:6px}
+#explore select{width:100%}
+#cy{position:relative;min-height:420px;border-inline:1px solid var(--line)}
+.cbar{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px;z-index:2;pointer-events:none}
+.cbar>*{pointer-events:auto}
+.cbar input{width:min(240px,100%)}
+#tip{position:absolute;bottom:10px;left:10px;font-size:12px;color:var(--mute);background:var(--bg);padding:2px 8px;border-radius:4px;z-index:2}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);border-radius:16px;padding:0 10px;min-height:32px;font-size:13px;cursor:pointer}
+.chip i{width:10px;height:10px;border-radius:50%;flex:none}
+.chip[aria-pressed=false]{opacity:.45}
+.chip b{font-weight:500;color:var(--mute)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:13px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
+.rel h3{font:600 13px Inter,sans-serif;color:var(--mute);margin:12px 0 4px}
+.rel ul{list-style:none;margin:0;padding:0;font-size:14px}
+.rel li{display:flex;gap:6px;align-items:baseline;padding:2px 0}
+.rel li i{width:8px;height:8px;border-radius:50%;flex:none}
+.title{font-size:21px;margin:4px 0 8px}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}#explore.on{display:block;height:auto}#cy{height:65vh;border:0}#explore aside{overflow:visible}body{display:block}.view.on{overflow:visible}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Product graph explorer</h1>
+  <nav id="tabs" aria-label="Views">
+    <a href="#value">How it helps</a><a href="#agent">Agent run</a><a href="#paired">With vs without</a><a href="#blast">Blast radius</a><a href="#feature">Add a feature</a><a href="#map">Signals map</a><a href="#explore">Explore</a>
+  </nav>
+  <div class="seg" id="proj" role="group" aria-label="Product"></div>
+</header>
+
+<div class="view" id="value"><div class="wrap">
+  <p class="lead">A 164-token answer to a question whose code runs to 67,000 tokens.</p>
+  <p class="sub">The product graph joins what the product does (features, capabilities), the code that does it (services, modules, dependencies, owners, changes) and what production saw (incidents, error rates). A coding agent asks it first, gets a small cited slice, and reads code only where the slice points. Pilot on the OpenTelemetry Demo 3.2.0, with eShop as a second product.</p>
+  <div class="flow" id="flow"></div>
+  <h2 class="sec">What the pilot measured</h2>
+  <p class="sec"><span class="badge m">measured</span> means a real run produced the number. <span class="badge p">pending</span> waits on the paired cost test, which needs an Anthropic API key in the cloud environment.</p>
+  <div class="tiles" id="tiles"></div>
+  <h2 class="sec">Context an agent gets, per task</h2>
+  <p class="sec">For each paired-run task: the graph slice the agent receives, against the source code of the services that slice names, and the whole source tree. Sizes are characters ÷ 4. The bars use a log scale, or the slice would not show.</p>
+  <div id="sizes"></div>
+  <h2 class="sec">Ways it adds value</h2>
+  <p class="sec">Each card is a job someone does every week, the question the graph answers for it, and a view that shows the answer from the pilot data.</p>
+  <div class="cards" id="cards"></div>
+  <h2 class="sec">What it lets us infer</h2>
+  <p class="sec">Findings the graph produced that nobody wrote down beforehand.</p>
+  <div class="cards" id="infer"></div>
+</div></div>
+
+<div class="view" id="agent"><div class="wrap">
+  <p class="lead">One task, end to end.</p>
+  <p class="sub">The six tasks from the paired cost test, replayed through the graph. The routing step shows the query each task should go to, the same answer key the routing eval uses. The small model's own routing accuracy is still pending.</p>
+  <div class="two"><div class="tasks" id="tasklist"></div><div id="run"></div></div>
+</div></div>
+
+<div class="view" id="paired"><div class="wrap">
+  <p id="plead" class="lead"></p>
+  <p class="sub">Each of the six tasks was given to two coding agents with the same model and prompt. One worked from the repository only. The other could also ask the graph. Each answer was graded against the facts the task needs.</p>
+  <div class="tiles" id="ptiles"></div>
+  <h2 class="sec">Task by task</h2>
+  <p class="sec">Grey is the repository-only agent, green is the agent with the graph. Time is wall-clock seconds.</p>
+  <div id="ptable"></div>
+  <h2 class="sec">Reading these numbers</h2>
+  <div class="cards" id="pread"></div>
+</div></div>
+
+<div class="view" id="blast"><div class="wrap">
+  <p class="lead">What breaks if I change this?</p>
+  <p class="sub">Pick a service. The graph walks who calls it, directly and through others, who consumes what it publishes, which capabilities and features sit on top, who must review, what changed there last release, and what production saw.</p>
+  <div class="controls"><div><label class="f" for="bsvc">Service to change</label><select id="bsvc"></select></div></div>
+  <div id="bout"></div>
+</div></div>
+
+<div class="view" id="feature"><div class="wrap">
+  <p class="lead">Before you build a feature, read its brief.</p>
+  <p class="sub">Pick the capability the new feature extends. The brief is what an agent gets before writing code: where the work starts, which services and languages it touches, who reviews it, how stable it is today, and how the other product does the same thing.</p>
+  <div class="controls"><div><label class="f" for="fcap">Capability</label><select id="fcap"></select></div></div>
+  <div id="fout"></div>
+</div></div>
+
+<div class="view" id="map"><div class="wrap">
+  <p class="lead">Features, the services behind them, and what production saw.</p>
+  <p class="sub">Each row is a user-facing feature. Cells show its failure rate in each window of the recorded run. Services are tinted by their error spans in the window you pick, with the entry service in bold.</p>
+  <div class="controls"><div><label class="f" for="mwin">Window for service errors</label><select id="mwin"></select></div></div>
+  <div id="mout"></div>
+</div></div>
+
+<main class="view" id="explore">
+  <aside>
+    <section>
+      <h2>Ask a question</h2>
+      <label class="f" for="q">Question</label><select id="q"></select>
+      <label class="f" for="b">Asked about</label><select id="b"></select>
+      <div id="ans"></div>
+    </section>
+    <section>
+      <h2>Show</h2>
+      <div class="chips" id="types"></div>
+      <label class="f" for="colour">Colour nodes by</label>
+      <select id="colour"><option value="t">Type</option><option value="o">How it is known (origin)</option></select>
+      <div class="chips" id="origins" style="margin-top:8px"></div>
+      <p class="note">Border: solid from code, dashed from a manifest, double from a person, dotted from a model.</p>
+    </section>
+  </aside>
+  <div id="cy">
+    <div class="cbar">
+      <input type="search" id="find" list="names" placeholder="Find a node" aria-label="Find a node">
+      <datalist id="names"></datalist>
+      <button class="btn" id="fit">Fit</button><button class="btn" id="reset">Reset view</button><button class="btn" id="clear" hidden>Clear highlight</button>
+    </div>
+    <div id="tip">Loading graph…</div>
+  </div>
+  <aside id="right"><div id="detail"><p class="empty">Select a node to see what it is, how it is known, and what it connects to.</p></div></aside>
+</main>
+
+<script src="data.js"></script>
+<script src="cytoscape.min.js"></script>
+<script>
+{
+const D = window.PG_DATA;
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const fmt = n => Number(n).toLocaleString('en');
+const pc = r => r === null || r === undefined ? '–' : (r > 0 && r < .1 ? (100 * r).toFixed(1) : Math.round(100 * r)) + '%';
+const TYPE_COL = {Product:'#0b0d14',Feature:'#1240e0',Capability:'#4f7cff',CapabilityConcept:'#7a3cf0',Service:'#00a37a',Module:'#7fb89f',IntegrationEvent:'#e08a00',Topic:'#e08a00',Owner:'#a05a2c',Ownership:'#c79a6d',Release:'#5a6072',Change:'#9aa2b8',Incident:'#e0115f',Signal:'#ff7aa8'};
+const ORIGIN_COL = {parser:'#00a37a',manifest:'#1240e0',person:'#7a3cf0',model:'#e08a00'};
+const ORIGIN_BORDER = {parser:'solid',manifest:'dashed',person:'double',model:'dotted'};
+const VIEWS = {'otel-demo':'OTel Demo', eshop:'eShop', both:'Both'};
+const node = Object.fromEntries(D.nodes.map(n => [n.id, n]));
+const edgesOf = {};
+D.edges.forEach((e, i) => { e.i = 'e' + i; (edgesOf[e.s] ||= []).push(e); (edgesOf[e.t] ||= []).push(e); });
+const origin = n => n.a.origin || 'parser';
+const out = (id, p) => (edgesOf[id] || []).filter(e => e.s === id && e.p === p).map(e => node[e.t]).filter(Boolean);
+const inn = (id, p) => (edgesOf[id] || []).filter(e => e.t === id && e.p === p).map(e => node[e.s]).filter(Boolean);
+const inE = (id, p) => (edgesOf[id] || []).filter(e => e.t === id && e.p === p);
+const uniq = a => [...new Map(a.map(n => [n.id, n])).values()];
+const nlink = n => `<button class="link" data-n="${esc(n.id)}">${esc(n.l)}</button>`;
+const ofType = (t, g) => D.nodes.filter(n => n.t === t && (g === 'both' || n.g.includes(g)));
+const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+const runs = D.agent.runs, A = D.agent;
+let view = 'otel-demo';
+const proj = () => view === 'both' ? 'otel-demo' : view;
+
+const sig = {};
+D.nodes.filter(n => n.t === 'Signal').forEach(n => {
+  const m = n.id.match(/signal\/([^/]+)\/(feature|service)\//); if (!m) return;
+  const target = out(n.id, 'tagged to')[0]; if (!target) return;
+  (sig[target.id] ||= {})[m[1]] = {c: +n.a.count || 0, of: +n.a.out_of || 0};
+});
+const WIN = D.windows.map(w => w.name);
+const rate = (id, w) => { const s = sig[id] && sig[id][w]; return s && s.of ? s.c / s.of : null; };
+const logw = v => v ? (100 * Math.log10(v) / Math.log10(A.repo_tokens)).toFixed(1) : 0;
+const bar = (k, lab, v) => `<div class="row ${k}"><span>${lab}</span><div class="bar"><i style="width:${logw(v)}%"></i></div><span class="num">${fmt(v)}</span></div>`;
+
+/* ---------- How it helps ---------- */
+function drawValue() {
+  const deps = D.edges.filter(e => e.p === 'depends on'), depsParser = deps.filter(e => (e.a || {}).origin === 'parser').length;
+  const facts = runs.flatMap(r => Object.values(r.required)), got = facts.filter(Boolean).length;
+  const sl = runs.map(r => r.slice_tokens), t1 = runs[0], t1code = sum(t1.services);
+  const flow = [
+    ['Sources', 'Code read with Tree-sitter, compose and Aspire manifests, CODEOWNERS, git history, product files written by people, OTLP traces.', fmt(A.repo_tokens), 'tokens of source in the OTel Demo'],
+    ['Graph', 'Extracted, merged and checked against the SHACL shapes of the core ontology. Every node and edge says how it is known.', fmt(D.nodes.length), `nodes and ${fmt(D.edges.length)} edges across both products`],
+    ['Router', 'A small model reads the list of questions and names, and picks one question with its parameters. A checker rejects any name not in the graph.', fmt(A.menu_tokens), 'tokens in, per question'],
+    ['Query', 'A fixed SPARQL competency question runs on Oxigraph. No model writes the query, so the answer is exact and repeatable.', String(D.questions.length), 'competency questions'],
+    ['Slice', 'The answer rows, with what each rests on (code, manifest or person), go to the coding agent.', `${Math.min(...sl)}–${Math.max(...sl)}`, 'tokens per answer'],
+    ['Agent', 'The coding agent starts from the slice and opens only the files it points to.', `${got}/${facts.length}`, 'facts the tasks need, already in their slices']
+  ];
+  $('#flow').innerHTML = flow.map(([h, p, b, s], i) => `<div class="step${i === 5 ? ' agent' : ''}"><h3>${i + 1}. ${h}</h3><p>${p}</p><b>${b}</b><small>${s}</small></div>`).join('');
+  const tiles = [
+    ['m', '6 of 6', 'pilot questions answered from the graph', '19 tests pin every answer, each worked out by hand first'],
+    ['m', `${got} of ${facts.length}`, 'facts each task needs, present in its slice', 'the miss: the payment-flag task does not get the service that reads the flag'],
+    ['m', `${Math.round(t1code / t1.slice_tokens)}×`, 'less to read for "who takes part in placing an order"', `${t1.slice_tokens} tokens of slice against ${fmt(t1code)} tokens of code in the nine services it names`],
+    ['m', pc(depsParser / deps.length), 'of service dependencies found in code', `${deps.length - depsParser} more come only from deploy manifests, and are marked as such`],
+    ['m', pc(rate('otel-demo:feature/place-order', 'payment-50')), 'of checkouts failed when payment failed half the time', 'and no other feature moved off its own baseline'],
+    ['m', '2', 'products answering one cross-product question', 'place order: checkout (Go) in OTel Demo, ordering-api (C#) in eShop'],
+    ['p', '?', 'routing accuracy of the small model', '13 routing cases are written; running them needs the API key'],
+    ['m', '6 / 6', 'tasks right with and without the graph, 15% faster with it', 'one subagent run per task per arm; see With vs without']
+  ];
+  $('#tiles').innerHTML = tiles.map(([k, b, s, n]) => `<div class="tile"><span class="badge ${k}">${k === 'm' ? 'measured' : 'pending'}</span><b>${b}</b><span>${s}</span><div class="note">${n}</div></div>`).join('');
+  $('#sizes').innerHTML = `<div class="bars">${runs.map(r => {
+    const code = sum(r.services);
+    return `<h3 style="font-size:15px;margin:16px 0 4px">${esc(r.prompt)} <span class="note">(${esc(r.q)})</span></h3>` + bar('slice', 'Graph slice', r.slice_tokens)
+      + (code ? bar('', 'Code it names', code) : `<div class="row"><span>Code it names</span><span class="note" style="grid-column:span 2">${r.q === 'CQ-06' ? 'The answer names people, not services. Without the graph the agent searches the CODEOWNERS files.' : 'The answer names features from telemetry. Without the graph the agent needs the traces and a map from routes to features.'}</span></div>`)
+      + bar('', 'Whole source tree', A.repo_tokens);
+  }).join('')}</div><p class="note">Measured on the 3.2.0 checkout. Generated code, fixtures and vendored folders are left out of the code sizes.</p>`;
+  const cards = [
+    ['Work out the blast radius of a change', 'What calls this service, directly or through others, what consumes its events, and which features stop working?', ['Walk callers backwards along dependencies', 'Add consumers of what it publishes', 'Lift to capabilities and features', 'Add reviewers, recent changes and live errors'], 'blast', 'See blast radius'],
+    ['Add a feature', 'Where does the work start, what will it touch, who reviews it, and how does the other product do it?', ['Pick the capability it extends', 'Read the entry service and participants', 'Check owners, recent churn and current error rate', 'Compare with the same capability in eShop'], 'feature', 'Read a feature brief'],
+    ['Triage an incident', 'A flag is on and errors are up. Which features did users feel, and which service caused it?', ['Join the flag to the services that read it', 'Tag traces to features by route', 'Compare each feature to its own baseline'], 'map', 'See the signals map'],
+    ['Route a review', 'Who must approve a change to this path, and is that a real owner or the fallback?', ['Match the path to ownership rules', 'Take the most specific rule', 'Say plainly when only the fallback applies'], 'agent:T3-ad-owner', 'Replay the owner task'],
+    ['Write release notes', 'What changed behind a feature between two releases, leaving out dependency bumps?', ['Feature to capability to services to modules', 'Changes touching those modules in the release', 'Classify by commit kind'], 'agent:T6-checkout-changes', 'Replay the changes task'],
+    ['Plan across products', 'How does each product implement the same capability, and in which language?', ['Map each product capability to a shared concept', 'Ask once across both graphs'], 'explore:CQ-07', 'Ask across products']
+  ];
+  $('#cards').innerHTML = cards.map(([h, q, steps, g, lab]) => `<div class="card"><h3>${h}</h3><div class="q">${q}</div><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol><button class="btn pri go" data-go="${g}">${lab}</button></div>`).join('');
+  const cartSvc = (sig['otel-demo:service/cart'] || {})['cart25-pay10'];
+  const manifestOnly = deps.filter(e => (e.a || {}).origin === 'manifest' && e.g === 'otel-demo').map(e => `${node[e.s].l} → ${node[e.t].l}`);
+  const infer = [
+    ['The cart flag breaks checkout, not the cart', `With cartFailure at 25%, Shopping cart failed ${pc(rate('otel-demo:feature/manage-cart', 'cart25-pay10'))} of its traces while the cart service logged ${cartSvc ? cartSvc.c : 0} error spans. The flag only breaks EmptyCart, which only checkout calls. I predicted the opposite. The graph got it right because it counts errors on each feature's own traces.`],
+    ['Some features are broken all the time', `Shopping assistant failed ${pc(rate('otel-demo:feature/answer-shoppers', 'baseline'))} of traces even in the baseline, because its agent is not deployed in this run. Ranking by raw errors would put it first in every incident. The graph ranks by the rise over each feature's own baseline instead.`],
+    ['Some dependencies are not in the code', `${manifestOnly.length} OTel Demo dependencies come only from deploy files, such as ${manifestOnly.slice(0, 3).map(esc).join(', ')}. The graph keeps them and labels them, so config wiring is never mistaken for a code call.`],
+    ['Ownership is mostly a fallback', 'Only the ad service has named owners. Every other path falls back to the demo-approvers group, and the graph says so instead of guessing.'],
+    ['Two products share most of their capabilities', 'Each of eShop\'s six capabilities maps onto a shared concept that OTel Demo also uses, except sign-in, so one question works across both.'],
+    ['Project words that could become core words', 'The ontology check flags "message" and "published by" in eShop as candidates for the shared ontology, so the next product does not reinvent them.']
+  ];
+  $('#infer').innerHTML = infer.map(([h, p]) => `<div class="card"><h3>${h}</h3><div style="font-size:15px">${p}</div></div>`).join('');
+}
+
+/* ---------- Agent run ---------- */
+let task = runs[0].id;
+function drawAgent() {
+  $('#tasklist').innerHTML = runs.map(r => `<button data-task="${esc(r.id)}" aria-pressed="${r.id === task}"><b>${esc(r.id.split('-')[0])}</b>${esc(r.prompt)}</button>`).join('');
+  const r = runs.find(x => x.id === task), q = D.questions.find(x => x.id === r.q), code = sum(r.services);
+  const ok = Object.values(r.required).filter(Boolean).length, n = Object.keys(r.required).length;
+  const ans = D.answers.find(a => a.q === r.q && a.g === 'otel-demo' && JSON.stringify(a.b) === JSON.stringify(r.b));
+  const prov = ans ? ans.hits.map(id => node[id]).filter(Boolean) : [];
+  $('#run').innerHTML = `<div class="pipe">
+    <div class="st"><h3>1. The task, in plain words</h3><div style="font-size:18px">${esc(r.prompt)}</div></div>
+    <div class="st"><h3>2. Routing <span class="badge p">model accuracy pending</span></h3>
+      <div>The small model reads ${fmt(A.menu_tokens)} tokens (the questions and the directory of names) and should choose <b>${esc(r.q)}</b>: ${esc(q.title)}</div>
+      <div style="margin-top:6px">${Object.entries(r.b).map(([k, v]) => `<span class="tag">${esc(k)} = ${esc(v)}</span>`).join('')}</div>
+      <p class="note">A checker accepts the choice only if every name is in the graph. Rejected twice, it goes to the large model.</p></div>
+    <div class="st"><h3>3. Query <span class="badge m">exact</span></h3><details><summary>Show the bound SPARQL</summary><pre>${esc(r.sparql)}</pre></details></div>
+    <div class="st"><h3>4. Slice handed to the agent: ${fmt(r.slice_tokens)} tokens</h3><pre>${esc(r.slice)}</pre>
+      ${prov.length ? `<div class="note" style="margin-bottom:4px">Nodes behind it, and how each is known:</div>${prov.map(p => `<span class="tag"><i style="background:${ORIGIN_COL[origin(p)]}"></i>${nlink(p)} <small class="note">${esc(p.t)} · ${esc(origin(p))}</small></span>`).join('')}` : ''}</div>
+    <div class="st"><h3>5. Does the slice hold what the task needs? ${ok} of ${n}</h3>
+      ${Object.entries(r.required).map(([f, y]) => `<span class="fact ${y ? 'y' : 'n'}">${y ? '✓' : '✗'} ${esc(f)}</span>`).join('')}
+      ${ok < n ? '<p class="note">A gap to close: the incident question returns features, not the service that reads the flag. Adding that column to CQ-03 fixes it.</p>' : ''}</div>
+    <div class="st"><h3>6. What the agent would otherwise read</h3><div class="bars">${bar('slice', 'Slice', r.slice_tokens)}${code ? bar('', 'Code it names', code) : ''}${bar('', 'Whole source', A.repo_tokens)}</div>
+      ${code ? `<div class="scroll"><table style="margin-top:8px"><thead><tr><th>Service</th><th>Tokens of code</th></tr></thead><tbody>${Object.entries(r.services).sort((a, b) => b[1] - a[1]).map(([s, v]) => `<tr><td>${esc(s)}</td><td>${fmt(v)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <p class="note">Input size only. Whether an agent with the slice finishes faster and cheaper is what the paired cost test measures, once the API key is set.</p></div>
+  </div>`;
+}
+$('#tasklist').addEventListener('click', ev => { const b = ev.target.closest('[data-task]'); if (b) { task = b.dataset.task; drawAgent(); } });
+
+/* ---------- With vs without ---------- */
+function drawPaired() {
+  const P = (D.paired || [])[0];
+  if (!P) { $('#plead').textContent = 'No paired runs recorded yet.'; return; }
+  const arm = a => P.runs.filter(r => r.arm === a), tot = (a, k) => arm(a).reduce((s, r) => s + r[k], 0);
+  const ch = k => { const a = tot('repo', k), b = tot('graph', k); return {a, b, d: (b - a) / a}; };
+  const T = ch('seconds'), K = ch('tokens'), C = ch('tool_calls');
+  const ok = a => arm(a).filter(r => r.correct).length;
+  const sgn = d => (d < 0 ? '' : '+') + Math.round(d * 1000) / 10 + '%';
+  $('#plead').textContent = `Same answers, ${Math.round(-T.d * 100)}% less time, about the same tokens.`;
+  $('#ptiles').innerHTML = [
+    ['m', `${ok('graph')} / ${ok('repo')}`, 'tasks fully correct, with the graph and without', 'every required fact in the final answer'],
+    ['m', sgn(T.d), 'wall-clock time with the graph', `${Math.round(T.b)} s against ${Math.round(T.a)} s over six tasks`],
+    ['m', sgn(K.d), 'total tokens with the graph', `${fmt(K.b)} against ${fmt(K.a)}, most of it a fixed prompt every run pays`],
+    ['m', `${C.b} vs ${C.a}`, 'tool calls, with and without', 'the biggest gap was the product-catalog callers task: 7 against 10'],
+    ['p', '?', 'billed dollars per successful task', 'needs the API key: pg/harness.py, five runs per task per arm']
+  ].map(([k, b, s, n]) => `<div class="tile"><span class="badge ${k}">${k === 'm' ? 'measured' : 'pending'}</span><b>${b}</b><span>${s}</span><div class="note">${n}</div></div>`).join('');
+  const tasks = [...new Set(P.runs.map(r => r.task))];
+  const maxS = Math.max(...P.runs.map(r => r.seconds)), maxC = Math.max(...P.runs.map(r => r.tool_calls));
+  const row = (k, lab, v, max, unit) => `<div class="row ${k}"><span>${lab}</span><div class="bar"><i style="width:${(100 * v / max).toFixed(1)}%"></i></div><span class="num">${unit(v)}</span></div>`;
+  $('#ptable').innerHTML = `<div class="bars">${tasks.map(t => {
+    const r = P.runs.find(x => x.task === t && x.arm === 'repo'), g = P.runs.find(x => x.task === t && x.arm === 'graph');
+    const run = runs.find(x => x.id === t);
+    return `<h3 style="font-size:15px;margin:18px 0 4px">${esc(run ? run.prompt : t)}</h3>
+      ${row('repo', 'Repo only: time', r.seconds, maxS, v => v.toFixed(1) + ' s')}${row('slice', 'With graph: time', g.seconds, maxS, v => v.toFixed(1) + ' s')}
+      ${row('repo', 'Repo only: tool calls', r.tool_calls, maxC, v => v)}${row('slice', 'With graph: tool calls', g.tool_calls, maxC, v => v)}
+      <div class="note">Tokens ${fmt(r.tokens)} without, ${fmt(g.tokens)} with (${sgn((g.tokens - r.tokens) / r.tokens)}). Correct: ${r.correct ? 'yes' : 'no'} without, ${g.correct ? 'yes' : 'no'} with.${g.note ? ' With the graph: ' + esc(g.note) + '.' : ''}${r.note ? ' Without: ' + esc(r.note) + '.' : ''}</div>`;
+  }).join('')}</div>`;
+  $('#pread').innerHTML = [
+    ['Why the token gap is small', 'Every agent run carries the same large fixed prompt (its tools and instructions), which is most of the roughly 58,000 tokens each run used. The graph only changes the part spent reading the repository, and on these questions that part was small either way.'],
+    ['Why both arms were right', 'The OTel Demo is small, well named and ships its own AGENTS.md and CLAUDE.md, and these six questions each need one or two hops. A strong model finds the answer with a few greps. The graph agents also chose to confirm answers in the code, which the prompt allowed.'],
+    ['Where the graph already helped', 'The callers of product-catalog: 29 s and 7 tool calls with the graph, 42 s and 10 without. The graph flagged the agent service as a startup-order link from a manifest, so the agent ruled it out at once instead of tracing it.'],
+    ['What would show a bigger difference', 'Questions with more hops or with knowledge that is not in the code: blast radius across services and events, incidents joined to features from telemetry, questions across two products, or a much larger repository. The graph also needs a flag question; T4 had to fall back to the code.'],
+    ['How these were measured', `${esc(P.model)}, one run per task per arm, run as subagents of this session on ${esc(P.date)}. Tokens, tool calls and time come from the agent harness. This is not the billed cost test, which repeats each run five times and prices it.`]
+  ].map(([h, p]) => `<div class="card"><h3>${h}</h3><div style="font-size:15px">${p}</div></div>`).join('');
+}
+
+/* ---------- Shared helpers ---------- */
+const moduleOf = s => s && s.id ? out(s.id, 'built from')[0] : null;
+function owners(s) {
+  const m = moduleOf(s); if (!m || typeof m.a.path !== 'string') return null;
+  const a = D.answers.find(x => x.q === 'CQ-06' && x.g === s.g[0] && x.b.path === m.a.path + '/');
+  if (!a) return null;
+  const ix = k => a.cols.indexOf(k);
+  return a.rows.filter(r => r[ix('wins')]).map(r => ({who: r[ix('owner')], fallback: r[ix('fallback')], pattern: r[ix('pattern')]}));
+}
+function changes(s) {
+  const m = moduleOf(s); if (!m) return [];
+  return inn(m.id, 'touches').filter(c => c.t === 'Change' && (c.a.change_kind === 'feature' || c.a.change_kind === 'fix'));
+}
+const capsOf = s => inn(s.id, 'implemented by').concat(inn(s.id, 'entry service'));
+const featsOf = c => inn(c.id, 'delivers');
+const sec = (h, items, empty) => `<section><h3>${h} <span>${items.length}</span></h3><ul>${items.join('') || `<li class="empty">${empty}</li>`}</ul></section>`;
+const li = (n, extra = '') => `<li><span style="color:${TYPE_COL[n.t]}">●</span>${nlink(n)}${extra ? ` <small>${extra}</small>` : ''}</li>`;
+
+/* ---------- Blast radius ---------- */
+function blastOptions() {
+  const svcs = ofType('Service', proj()).filter(s => inE(s.id, 'depends on').length || capsOf(s).length).sort((a, b) => a.l.localeCompare(b.l));
+  const keep = $('#bsvc').value;
+  $('#bsvc').innerHTML = svcs.map(s => `<option value="${esc(s.id)}">${esc(s.l)}</option>`).join('');
+  $('#bsvc').value = svcs.some(s => s.id === keep) ? keep : (svcs.find(s => /product-catalog|catalog-api/.test(s.id)) || svcs[0]).id;
+  drawBlast();
+}
+function drawBlast() {
+  const s = node[$('#bsvc').value]; if (!s) return;
+  const direct = inE(s.id, 'depends on').map(e => ({n: node[e.s], e}));
+  const seen = new Set([s.id, ...direct.map(d => d.n.id)]), indirect = [];
+  let frontier = direct.map(d => d.n);
+  for (let depth = 2; depth <= 4 && frontier.length; depth++) {
+    const next = [];
+    frontier.forEach(f => inE(f.id, 'depends on').forEach(e => { const x = node[e.s]; if (!seen.has(x.id)) { seen.add(x.id); next.push(x); indirect.push({n: x, via: f}); } }));
+    frontier = next;
+  }
+  const published = D.nodes.filter(n => (n.t === 'Topic' || n.t === 'IntegrationEvent') && out(n.id, 'published by').some(p => p.id === s.id));
+  const readersOf = t => out(t.id, 'consumed by').concat(out(t.id, 'subscribed by'));
+  const consumers = uniq(published.flatMap(readersOf)).filter(c => c.id !== s.id);
+  const hit = uniq([...direct.map(d => d.n), ...indirect.map(d => d.n), ...consumers]).filter(n => n.id !== s.id);
+  const caps = uniq(capsOf(s)), capsUp = uniq(hit.flatMap(capsOf)).filter(c => !caps.some(x => x.id === c.id));
+  const feats = uniq(caps.flatMap(featsOf)), featsUp = uniq(capsUp.flatMap(featsOf)).filter(f => !feats.some(x => x.id === f.id));
+  const own = owners(s), ch = changes(s), flags = [].concat(s.a.reads_flag || []);
+  const errs = sig[s.id] ? WIN.filter(w => sig[s.id][w]).map(w => `<li>${esc(w)}: ${sig[s.id][w].c} error spans</li>`) : [];
+  const nc = caps.length + capsUp.length, nf = feats.length + featsUp.length;
+  $('#bout').innerHTML = `
+    <div class="callout">Changing <b>${esc(s.l)}</b> reaches <b>${hit.length}</b> other service${hit.length === 1 ? '' : 's'}, <b>${nc}</b> capabilit${nc === 1 ? 'y' : 'ies'} and <b>${nf}</b> user-facing feature${nf === 1 ? '' : 's'}.
+    ${own ? `Review: ${own.map(o => esc(o.who)).join(', ')}${own.every(o => o.fallback) ? ' (fallback owners only)' : ''}.` : ''} ${ch.length ? `${ch.length} feature or fix change${ch.length > 1 ? 's' : ''} landed here last release.` : ''}</div>
+    <div class="ring">
+      ${sec('Direct callers', direct.map(d => li(d.n, esc([].concat(d.e.a.dependency_kind || []).join(', ') + ' · ' + (d.e.a.origin || '')))), 'Nothing calls it')}
+      ${sec('Indirect callers', indirect.map(d => li(d.n, 'via ' + esc(d.via.l))), 'None')}
+      ${sec('Consumers of what it publishes', consumers.map(c => li(c, published.filter(t => readersOf(t).some(x => x.id === c.id)).map(t => esc(t.l)).slice(0, 2).join(', '))), 'It publishes nothing')}
+      ${sec('Capabilities it carries', caps.map(c => li(c)), 'None directly')}
+      ${sec('Capabilities upstream', capsUp.map(c => li(c)), 'None')}
+      ${sec('Features users would feel', feats.map(f => li(f, 'direct')).concat(featsUp.map(f => li(f, 'through a caller'))), 'None')}
+      ${sec('Reviewers', (own || []).map(o => `<li>${esc(o.who)} <small>${o.fallback ? 'fallback' : esc(o.pattern)}</small></li>`), 'No ownership data for this product')}
+      ${sec('Changed last release', ch.slice(0, 8).map(c => li(c, esc(c.a.change_kind))), 'No feature or fix changes recorded')}
+      ${sec('Production', [...flags.map(f => `<li>reads flag <b>${esc(f)}</b></li>`), ...errs], 'No telemetry for this product')}
+    </div>
+    <p class="note">Worked out from the graph in your browser. Dependencies marked manifest come from deploy files, not code.</p>`;
+}
+$('#bsvc').addEventListener('change', drawBlast);
+
+/* ---------- Add a feature ---------- */
+function featureOptions() {
+  const caps = ofType('Capability', proj()).sort((a, b) => a.l.localeCompare(b.l)), keep = $('#fcap').value;
+  $('#fcap').innerHTML = caps.map(c => `<option value="${esc(c.id)}">${esc(c.l)}</option>`).join('');
+  $('#fcap').value = caps.some(c => c.id === keep) ? keep : (caps.find(c => /place-order/.test(c.id)) || caps[0]).id;
+  drawFeature();
+}
+function drawFeature() {
+  const c = node[$('#fcap').value]; if (!c) return;
+  const entry = out(c.id, 'entry service')[0], svcs = uniq([entry, ...out(c.id, 'implemented by')].filter(Boolean));
+  const langs = [...new Set(svcs.map(s => s.a.language).filter(Boolean))], feats = featsOf(c), concept = out(c.id, 'concept')[0];
+  const twins = concept ? inn(concept.id, 'concept').filter(x => x.id !== c.id) : [];
+  const own = uniq(svcs.flatMap(s => (owners(s) || []).map(o => ({id: o.who, ...o}))));
+  const churn = svcs.map(s => ({s, n: changes(s).length})).sort((a, b) => b.n - a.n);
+  const rows = feats.map(f => ({f, r: WIN.map(w => rate(f.id, w))}));
+  const em = moduleOf(entry);
+  const brief = [`Capability: ${c.l}`, `Entry service: ${entry ? entry.l + ' (' + (entry.a.language || '?') + ')' + (em ? ', code in ' + em.a.path : '') : 'unknown'}`,
+    `Services: ${svcs.map(s => s.l + (s.a.language ? ' (' + s.a.language + ')' : '')).join(', ')}`,
+    `Existing features: ${feats.map(f => f.l).join(', ') || 'none'}`,
+    `Reviewers: ${own.map(o => o.who + (o.fallback ? ' (fallback)' : '')).join(', ') || 'unknown'}`,
+    `Feature or fix changes last release: ${churn.filter(x => x.n).map(x => x.s.l + ' ' + x.n).join(', ') || 'none recorded'}`,
+    `Failure rate by window: ${rows.map(x => x.f.l + ' ' + WIN.map((w, i) => w + ' ' + pc(x.r[i])).join(', ')).join('; ') || 'no telemetry'}`,
+    `Same capability elsewhere: ${twins.map(t => D.projects[t.g[0]] + ' ' + t.l + (out(t.id, 'entry service')[0] ? ' via ' + out(t.id, 'entry service')[0].l : '')).join(', ') || 'none'}`].join('\n');
+  $('#fout').innerHTML = `
+    <div class="callout">A feature that extends <b>${esc(c.l)}</b> starts in <b>${entry ? esc(entry.l) : 'an unknown service'}</b>${entry && entry.a.language ? ` (${esc(entry.a.language)})` : ''} and touches ${svcs.length} service${svcs.length === 1 ? '' : 's'} in ${langs.length} language${langs.length === 1 ? '' : 's'}${twins.length ? `. ${twins.map(t => esc(D.projects[t.g[0]])).join(' and ')} already does the same thing` : ''}.</div>
+    <div class="ring">
+      ${sec('Where the work starts', entry ? [li(entry, 'entry · ' + esc(entry.a.language || '') + (em ? ' · code in ' + esc(em.a.path) : ''))] : [], 'No entry service recorded')}
+      ${sec('Services it touches', svcs.map(s => li(s, esc(s.a.language || s.a.service_kind || ''))), 'None')}
+      ${sec('Features already built on it', feats.map(f => li(f)), 'None')}
+      ${sec('Who reviews', own.map(o => `<li>${esc(o.who)} <small>${o.fallback ? 'fallback' : esc(o.pattern)}</small></li>`), 'No ownership data for this product')}
+      ${sec('Churn last release', churn.filter(x => x.n).map(x => li(x.s, x.n + ' feature or fix changes')), 'No change history for this product')}
+      ${sec('Health in the recorded run', rows.some(x => x.r.some(v => v !== null)) ? rows.map(x => li(x.f, WIN.map((w, i) => esc(w) + ' ' + pc(x.r[i])).join(' · '))).concat(svcs.filter(s => s.a.reads_flag).map(s => `<li><small>${esc(s.l)} reads flags: ${esc([].concat(s.a.reads_flag).join(', '))}</small></li>`)) : [], 'No telemetry for this product')}
+      ${sec('Same capability elsewhere', twins.map(t => { const e = out(t.id, 'entry service')[0]; return li(t, esc(D.projects[t.g[0]]) + (e ? ' · entry ' + esc(e.l) + ' (' + esc(e.a.language || '') + ')' : '')); }), 'No other product has it')}
+    </div>
+    <details style="margin-top:14px" open><summary>The brief as an agent receives it, about ${fmt(Math.round(brief.length / 4))} tokens</summary><pre>${esc(brief)}</pre></details>`;
+}
+$('#fcap').addEventListener('change', drawFeature);
+
+/* ---------- Signals map ---------- */
+$('#mwin').innerHTML = D.windows.map(w => `<option value="${esc(w.name)}">${esc(w.name)}${Object.keys(w.flags || {}).length ? ' (' + esc(Object.entries(w.flags).map(([k, v]) => k + ' ' + v).join(', ')) + ')' : ' (no flags)'}</option>`).join('');
+$('#mwin').value = 'payment-50';
+function heat(r, base) {
+  if (r === null) return '';
+  const d = Math.max(0, r - (base || 0));
+  return `background:color-mix(in srgb, var(--bad) ${Math.round(Math.min(1, d * 2) * 85)}%, var(--zone));${d > .3 ? 'color:#fff' : ''}`;
+}
+function drawMap() {
+  const g = proj(), w = $('#mwin').value, feats = ofType('Feature', g).sort((a, b) => a.l.localeCompare(b.l));
+  const hasSig = feats.some(f => sig[f.id]);
+  const svcErr = s => sig[s.id] && sig[s.id][w] ? sig[s.id][w].c : 0;
+  const maxErr = Math.max(1, ...ofType('Service', g).map(svcErr));
+  const traces = feats.reduce((a, f) => a + WIN.reduce((b, x) => b + (((sig[f.id] || {})[x]) || {of: 0}).of, 0), 0);
+  $('#mout').innerHTML = `${hasSig ? '' : '<div class="callout">No telemetry was recorded for this product, so the map shows structure only.</div>'}
+  <div class="scroll"><table class="heat" style="margin-top:12px"><thead><tr><th>Feature</th>${hasSig ? WIN.map(x => `<th style="text-align:center">${esc(x)}</th>`).join('') : ''}<th>Capability</th><th>Services (entry in bold, errors in ${esc(w)})</th></tr></thead><tbody>
+  ${feats.map(f => {
+    const caps = out(f.id, 'delivers'), base = rate(f.id, 'baseline');
+    const cells = hasSig ? WIN.map(x => { const r = rate(f.id, x), s = (sig[f.id] || {})[x]; return `<td class="c" style="${x === 'baseline' ? '' : heat(r, base)}" title="${s ? s.c + ' of ' + s.of + ' traces failed' : ''}">${pc(r)}</td>`; }).join('') : '';
+    const svc = caps.map(c => { const e = out(c.id, 'entry service')[0]; return uniq([e, ...out(c.id, 'implemented by')].filter(Boolean)).map(s => { const v = svcErr(s); return `<span class="svc${s === e ? ' entry' : ''}" style="${v ? `background:color-mix(in srgb, var(--bad) ${Math.round(20 + 55 * v / maxErr)}%, transparent)` : ''}" title="${v} error spans">${esc(s.l)}${v ? ' · ' + v : ''}</span>`; }).join(''); }).join('');
+    return `<tr><td>${nlink(f)}</td>${cells}<td>${caps.map(nlink).join(', ')}</td><td>${svc}</td></tr>`;
+  }).join('')}</tbody></table></div>
+  ${hasSig ? `<p class="note">Cell colour is the rise over the feature's own baseline, so the always-failing Shopping assistant stays pale. Hover a cell for counts. ${fmt(traces)} feature traces across the three windows.</p>` : ''}`;
+}
+$('#mwin').addEventListener('change', drawMap);
+
+/* ---------- Explore ---------- */
+const HIDDEN_START = new Set(['Change', 'Signal', 'Module']);
+let shownTypes = new Set(), shownOrigins = new Set(Object.keys(ORIGIN_COL)), colourBy = 't', shown = new Set(), selected = null, hits = null, cy = null;
+const inView = n => view === 'both' || n.g.includes(view);
+const edgeInView = e => view === 'both' || e.g === view;
+const visible = id => { const n = node[id]; return n && shown.has(id) && shownTypes.has(n.t) && shownOrigins.has(origin(n)); };
+function palette() {
+  const s = getComputedStyle(document.body), probe = document.createElement('i');
+  document.body.append(probe);
+  const read = v => { probe.style.color = `var(${v})`; return getComputedStyle(probe).color; };
+  const o = {ink: s.color, bg: s.backgroundColor, mute: read('--mute'), hit: read('--hit')};
+  probe.remove(); return o;
+}
+function styleGraph() {
+  if (!cy) return;
+  const p = palette();
+  cy.style([
+    {selector: 'node', style: {'background-color': 'data(col)', label: 'data(label)', color: p.ink, 'font-family': 'Inter, sans-serif', 'font-size': 11, 'text-valign': 'bottom', 'text-margin-y': 4, 'text-wrap': 'ellipsis', 'text-max-width': 120, width: 'data(size)', height: 'data(size)', 'border-width': 2, 'border-color': p.ink, 'border-style': 'data(border)', 'text-background-color': p.bg, 'text-background-opacity': .7, 'text-background-padding': 1}},
+    {selector: 'node[t="Change"], node[t="Signal"]', style: {'font-size': 9, 'text-max-width': 90}},
+    {selector: 'edge', style: {width: 1.2, 'line-color': p.mute, 'target-arrow-color': p.mute, 'target-arrow-shape': 'triangle', 'arrow-scale': .7, 'curve-style': 'bezier', opacity: .55, 'font-size': 9, color: p.ink, 'text-background-color': p.bg, 'text-background-opacity': .85, 'text-rotation': 'autorotate'}},
+    {selector: 'edge[p="depends on"]', style: {width: 2, 'line-color': '#00a37a', 'target-arrow-color': '#00a37a', opacity: .8}},
+    {selector: 'edge.near', style: {label: 'data(label)', opacity: 1, width: 2}},
+    {selector: 'node:selected', style: {'border-width': 4, 'border-color': '#1240e0', 'overlay-opacity': 0}},
+    {selector: '.dim', style: {opacity: .15}},
+    {selector: 'node.hit', style: {'border-width': 5, 'border-color': p.hit, opacity: 1, 'font-weight': 600}},
+    {selector: 'edge.hit', style: {'line-color': p.hit, 'target-arrow-color': p.hit, opacity: 1, width: 2.5}}
+  ]);
+}
+function nodeData(n) {
+  const deg = (edgesOf[n.id] || []).length;
+  return {id: n.id, label: n.l, t: n.t, col: colourBy === 't' ? (TYPE_COL[n.t] || '#888') : ORIGIN_COL[origin(n)], border: ORIGIN_BORDER[origin(n)], size: n.t === 'Product' ? 40 : n.t === 'Change' || n.t === 'Signal' ? 12 : Math.min(34, 16 + deg)};
+}
+function render(layout = true) {
+  if (!cy) return;
+  const want = new Set([...shown].filter(visible));
+  cy.batch(() => {
+    cy.nodes().forEach(el => { if (!want.has(el.id())) el.remove(); });
+    want.forEach(id => {
+      const el = cy.getElementById(id), d = nodeData(node[id]);
+      if (el.empty()) {
+        const anchor = (edgesOf[id] || []).map(e => cy.getElementById(e.s === id ? e.t : e.s)).find(x => x.nonempty());
+        cy.add({group: 'nodes', data: d, position: anchor ? {x: anchor.position('x') + Math.random() * 40 - 20, y: anchor.position('y') + Math.random() * 40 - 20} : undefined});
+      } else el.data(d);
+    });
+    const ids = new Set();
+    want.forEach(id => (edgesOf[id] || []).forEach(e => {
+      if (ids.has(e.i) || !edgeInView(e) || !want.has(e.s) || !want.has(e.t)) return;
+      ids.add(e.i);
+      if (cy.getElementById(e.i).empty()) {
+        const kind = e.a && e.a.dependency_kind ? ' · ' + [].concat(e.a.dependency_kind).join(', ') : '';
+        cy.add({group: 'edges', data: {id: e.i, source: e.s, target: e.t, p: e.p, label: e.p + kind}});
+      }
+    }));
+    cy.edges().forEach(el => { if (!ids.has(el.id())) el.remove(); });
+  });
+  if (layout) cy.layout({name: 'cose', animate: false, randomize: false, nodeRepulsion: () => 24000, idealEdgeLength: () => 90, gravity: 0.25, numIter: 1500, fit: true, padding: 40}).run();
+  mark();
+  $('#tip').textContent = `${cy.nodes().length} nodes · ${cy.edges().length} edges shown`;
+}
+function mark() {
+  if (!cy) return;
+  cy.elements().removeClass('dim hit near');
+  if (hits) {
+    cy.elements().addClass('dim');
+    const h = cy.collection(hits.map(id => cy.getElementById(id)).filter(x => x.nonempty()));
+    h.removeClass('dim').addClass('hit'); h.edgesWith(h).removeClass('dim').addClass('hit');
+  }
+  if (selected) { const s = cy.getElementById(selected); if (s.nonempty()) { s.select(); s.removeClass('dim'); s.connectedEdges().addClass('near').removeClass('dim'); s.neighborhood('node').removeClass('dim'); } }
+}
+const neighbours = id => (edgesOf[id] || []).filter(edgeInView).map(e => e.s === id ? e.t : e.s).filter(x => node[x] && inView(node[x]));
+function expand(id) { neighbours(id).forEach(x => { shown.add(x); shownTypes.add(node[x].t); shownOrigins.add(origin(node[x])); }); drawTypes(); drawOrigins(); render(); }
+function select(id, bring = true) {
+  const n = node[id]; if (!n) return;
+  if (location.hash !== '#explore') { if (!inView(n)) setProject(n.g[0]); go('explore'); }
+  if (bring && !visible(id)) { shown.add(id); shownTypes.add(n.t); shownOrigins.add(origin(n)); drawTypes(); drawOrigins(); render(); }
+  selected = id; if (cy) cy.elements().unselect(); mark(); detail(n);
+  const el = cy && cy.getElementById(id);
+  if (el && el.nonempty()) cy.animate({center: {eles: el}, duration: 250});
+}
+function detail(n) {
+  const attrs = Object.entries(n.a).filter(([k]) => k !== 'origin'), groups = {};
+  (edgesOf[n.id] || []).filter(edgeInView).forEach(e => { const o = e.s === n.id, other = node[o ? e.t : e.s]; if (other) (groups[o ? e.p : '← ' + e.p] ||= []).push({o: other, e}); });
+  const keys = Object.keys(groups).sort((a, b) => groups[a].length - groups[b].length);
+  $('#detail').innerHTML = `<span class="badge">${esc(n.t)}</span><span class="badge">origin: ${esc(origin(n))}</span>${n.g.map(g => `<span class="badge">${esc(D.projects[g])}</span>`).join('')}
+    <h2 class="title">${esc(n.l)}</h2>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pri" id="exp">Show neighbours</button><button class="btn" id="foc">Focus here</button>${n.t === 'Service' ? '<button class="btn" id="tob">Blast radius</button>' : ''}</div>
+    <dl class="kv" style="margin-top:12px"><dt>id</dt><dd>${esc(n.id)}</dd>${attrs.map(([k, v]) => `<dt>${esc(k.replace(/_/g, ' '))}</dt><dd>${esc([].concat(v).join(', '))}</dd>`).join('')}</dl>
+    <div class="rel">${keys.map(k => `<h3>${esc(k)} (${groups[k].length})</h3><ul>${groups[k].slice(0, 60).map(({o, e}) => `<li><i style="background:${TYPE_COL[o.t] || '#888'}"></i>${nlink(o)}${e.a && e.a.dependency_kind ? ` <span class="note">${esc([].concat(e.a.dependency_kind).join(', '))} · ${esc(e.a.origin || '')}</span>` : ''}</li>`).join('')}${groups[k].length > 60 ? `<li class="note">and ${groups[k].length - 60} more</li>` : ''}</ul>`).join('') || '<p class="empty">No connections in this graph.</p>'}</div>`;
+  $('#exp').onclick = () => expand(n.id);
+  $('#foc').onclick = () => { shown = new Set([n.id, ...neighbours(n.id)]); shown.forEach(x => shownTypes.add(node[x].t)); drawTypes(); render(); };
+  const tb = $('#tob'); if (tb) tb.onclick = () => { if (view === 'both') setProject(n.g[0]); go('blast'); $('#bsvc').value = n.id; drawBlast(); };
+}
+function counts() { const c = {}; D.nodes.filter(inView).forEach(n => c[n.t] = (c[n.t] || 0) + 1); return c; }
+function drawTypes() { const c = counts(); $('#types').innerHTML = Object.keys(TYPE_COL).filter(t => c[t]).map(t => `<button class="chip" data-t="${t}" aria-pressed="${shownTypes.has(t)}"><i style="background:${TYPE_COL[t]}"></i>${t.replace(/([a-z])([A-Z])/g, '$1 $2')}<b>${c[t]}</b></button>`).join(''); }
+function drawOrigins() { $('#origins').innerHTML = Object.keys(ORIGIN_COL).map(o => `<button class="chip" data-o="${o}" aria-pressed="${shownOrigins.has(o)}"><i style="background:${ORIGIN_COL[o]}"></i>${o}</button>`).join(''); }
+$('#types').addEventListener('click', ev => { const b = ev.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t; if (shownTypes.has(t)) shownTypes.delete(t); else { shownTypes.add(t); D.nodes.filter(n => n.t === t && inView(n)).forEach(n => shown.add(n.id)); } drawTypes(); render(); });
+$('#origins').addEventListener('click', ev => { const b = ev.target.closest('[data-o]'); if (!b) return; const o = b.dataset.o; shownOrigins.has(o) ? shownOrigins.delete(o) : shownOrigins.add(o); drawOrigins(); render(); });
+$('#colour').addEventListener('change', ev => { colourBy = ev.target.value; render(false); });
+const Q = Object.fromEntries(D.questions.map(q => [q.id, q]));
+const answersFor = () => D.answers.filter(a => view === 'both' || a.g === view);
+const termId = (a, k) => { const t = Q[a.q].params[k], v = a.b[k]; return t === 'literal' ? null : t.startsWith('core:') ? 'core:' + t.slice(5).replace('{}', v) : a.g + ':' + t.replace('{}', v); };
+const bindingLabel = a => (view === 'both' && a.g !== 'all' ? D.projects[a.g] + ': ' : '') + Object.keys(a.b).map(k => { const id = termId(a, k); return id && node[id] ? node[id].l : a.b[k]; }).join(' in ');
+function drawQuestions(apply = true) {
+  const have = new Set(answersFor().map(a => a.q)), keep = $('#q').value;
+  $('#q').innerHTML = D.questions.filter(q => have.has(q.id)).map(q => `<option value="${q.id}">${esc(q.id)}: ${esc(q.title)}</option>`).join('');
+  if (have.has(keep)) $('#q').value = keep;
+  drawBindings(apply);
+}
+function drawBindings(apply = true) { $('#b').innerHTML = answersFor().filter(a => a.q === $('#q').value).map(a => `<option value="${D.answers.indexOf(a)}">${esc(bindingLabel(a))}</option>`).join(''); showAnswer(apply); }
+const cell = v => v === null || v === undefined ? '' : typeof v === 'object' ? nlink(node[v.n] || {id: v.n, l: v.n}) : typeof v === 'number' && !Number.isInteger(v) ? esc(v.toFixed(3)) : esc(v);
+function showAnswer(apply = true) {
+  const a = D.answers[+$('#b').value]; if (!a) { $('#ans').innerHTML = ''; return; }
+  $('#ans').innerHTML = a.rows.length ? `<div class="scroll"><table><thead><tr>${a.cols.map(c => `<th>${esc(c.replace(/_/g, ' '))}</th>`).join('')}</tr></thead><tbody>${a.rows.map(r => `<tr>${r.map(v => `<td>${cell(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="note">${a.rows.length} row${a.rows.length > 1 ? 's' : ''}. ${a.hits.length} matching nodes${apply ? ' are highlighted' : ' highlight when you pick a question'}.</p>` : '<p class="empty">No answer in this graph.</p>';
+  if (!apply) return;
+  hits = a.hits;
+  hits.forEach(id => { if (node[id] && inView(node[id])) { shown.add(id); shownTypes.add(node[id].t); shownOrigins.add(origin(node[id])); } });
+  drawTypes(); drawOrigins(); render(false); $('#clear').hidden = false;
+  const h = cy && cy.collection(hits.map(id => cy.getElementById(id)).filter(x => x.nonempty()));
+  if (h && h.length) cy.animate({fit: {eles: h.closedNeighborhood(), padding: 60}, duration: 300});
+  const bn = termId(a, Object.keys(a.b)[0]); if (bn && node[bn]) { selected = bn; mark(); detail(node[bn]); }
+}
+$('#q').addEventListener('change', () => drawBindings());
+$('#b').addEventListener('change', () => showAnswer());
+$('#clear').addEventListener('click', () => { hits = null; $('#clear').hidden = true; mark(); });
+$('#find').addEventListener('change', ev => { const v = ev.target.value.trim().toLowerCase(); const n = D.nodes.find(n => inView(n) && n.l.toLowerCase() === v) || D.nodes.find(n => inView(n) && n.l.toLowerCase().includes(v)); if (n) select(n.id); ev.target.value = ''; });
+$('#fit').onclick = () => cy && cy.fit(undefined, 40);
+$('#reset').onclick = () => resetExplore();
+function resetExplore() {
+  shownTypes = new Set(Object.keys(counts()).filter(t => !HIDDEN_START.has(t))); shownOrigins = new Set(Object.keys(ORIGIN_COL));
+  hits = null; selected = null; $('#clear').hidden = true; shown = new Set(D.nodes.filter(inView).map(n => n.id));
+  drawTypes(); drawOrigins();
+  $('#names').innerHTML = D.nodes.filter(inView).map(n => `<option value="${esc(n.l)}">${esc(n.t)}</option>`).join('');
+  if (cy) { cy.elements().remove(); render(); }
+  $('#detail').innerHTML = '<p class="empty">Select a node to see what it is, how it is known, and what it connects to.</p>';
+  drawQuestions(false);
+}
+function ensureCy() {
+  if (cy) { cy.resize(); return; }
+  if (!window.cytoscape) { $('#tip').textContent = 'The graph library failed to load.'; return; }
+  cy = cytoscape({container: $('#cy'), minZoom: 0.1, maxZoom: 3});
+  styleGraph();
+  cy.on('tap', 'node', ev => select(ev.target.id(), false));
+  cy.on('dbltap', 'node', ev => expand(ev.target.id()));
+  cy.on('tap', ev => { if (ev.target === cy) { selected = null; mark(); } });
+  new MutationObserver(styleGraph).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', styleGraph);
+  render();
+}
+
+/* ---------- Navigation ---------- */
+function setProject(v) {
+  view = v;
+  $('#proj').innerHTML = Object.entries(VIEWS).map(([k, l]) => `<button data-v="${k}" aria-pressed="${k === v}">${l}</button>`).join('');
+  resetExplore(); blastOptions(); featureOptions(); drawMap();
+}
+$('#proj').addEventListener('click', ev => { const b = ev.target.closest('[data-v]'); if (b) setProject(b.dataset.v); });
+const TABS = ['value', 'agent', 'paired', 'blast', 'feature', 'map', 'explore'];
+function go(t) { if (location.hash !== '#' + t) { try { history.replaceState(null, '', '#' + t); } catch (e) {} } show(); }
+function show() {
+  const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'value';
+  TABS.forEach(x => $('#' + x).classList.toggle('on', x === t));
+  document.querySelectorAll('#tabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + t ? 'page' : 'false'));
+  $('#proj').style.visibility = t === 'value' || t === 'agent' || t === 'paired' ? 'hidden' : 'visible';
+  if (t === 'explore') requestAnimationFrame(ensureCy);
+}
+addEventListener('hashchange', show);
+document.addEventListener('click', ev => {
+  const n = ev.target.closest('[data-n]'); if (n) { select(n.dataset.n); return; }
+  const g = ev.target.closest('[data-go]'); if (!g) return;
+  const [t, arg] = g.dataset.go.split(':');
+  if (t === 'agent' && arg) { task = arg; drawAgent(); }
+  if (t === 'explore' && arg) { setProject('both'); go('explore'); $('#q').value = arg; drawBindings(); return; }
+  if (t !== 'agent' && view === 'both') setProject('otel-demo');
+  go(t); window.scrollTo(0, 0);
+});
+
+drawValue(); drawAgent(); drawPaired(); setProject('otel-demo'); show();
+}
+</script>
+</body>
+</html>

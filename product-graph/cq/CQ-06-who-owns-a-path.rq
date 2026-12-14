@@ -1,0 +1,23 @@
+# CQ-06: Who owns a path?
+# bind: path=literal
+#
+# Pilot question Q6. Every ownership rule whose pattern matches the path, with
+# the winning rule (highest precedence) marked. A fallback says so.
+PREFIX pg: <https://onto.example/ontology/product/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?owner ?pattern ?precedence ?fallback ?wins WHERE {
+  ?rule a pg:Ownership ; pg:path_pattern ?pattern ; pg:precedence ?precedence ;
+        pg:owned_by/rdfs:label ?owner .
+  OPTIONAL { ?rule pg:is_fallback ?fb }
+  BIND(COALESCE(?fb, false) AS ?fallback)
+  FILTER(?pattern = "*" || STRSTARTS(?path, REPLACE(?pattern, "\\*\\*$", "")))
+  {
+    SELECT ?path (MAX(?p) AS ?top) WHERE {
+      ?r a pg:Ownership ; pg:path_pattern ?pat ; pg:precedence ?p .
+      FILTER(?pat = "*" || STRSTARTS(?path, REPLACE(?pat, "\\*\\*$", "")))
+    } GROUP BY ?path
+  }
+  BIND(?precedence = ?top AS ?wins)
+}
+ORDER BY DESC(?precedence) ?owner

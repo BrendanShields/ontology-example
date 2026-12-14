@@ -1,0 +1,27 @@
+# CQ-01: Which services implement a capability, and which one carries it out?
+# bind: capability=capability/{}
+#
+# Pilot question Q1. The entry service carries the capability out; the others
+# take part. A service the entry service reaches only through a broker is listed
+# with the broker as its route.
+PREFIX pg: <https://onto.example/ontology/product/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+SELECT ?service ?role ?language ?route WHERE {
+  {
+    ?capability pg:implemented_by ?svc .
+    BIND(IF(EXISTS { ?capability pg:entry_service ?svc }, "entry", "participant") AS ?role)
+    BIND("" AS ?route)
+  } UNION {
+    # downstream of the entry service through a broker it publishes to
+    ?capability pg:entry_service ?entry .
+    ?out pg:source_service ?entry ; pg:target_service ?broker ; pg:dependency_kind "messaging" .
+    ?in pg:source_service ?svc ; pg:target_service ?broker ; pg:dependency_kind "messaging" .
+    FILTER(?svc != ?entry)
+    ?broker rdfs:label ?route .
+    BIND("downstream" AS ?role)
+  }
+  ?svc rdfs:label ?service ; pg:service_kind "application" .
+  OPTIONAL { ?svc pg:language ?language }
+}
+ORDER BY ?role ?service

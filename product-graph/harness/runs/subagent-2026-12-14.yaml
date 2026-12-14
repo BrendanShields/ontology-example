@@ -1,0 +1,23 @@
+# Paired runs of harness/tasks.yaml, done with Claude Code subagents because no
+# API key was available for pg/harness.py. One run per task per arm (n=1).
+# Both arms: same model (Claude Opus 5.5), same prompt, repo at
+# /root/src/otel-full (tag 3.2.0). The "graph" arm could also run
+# `pg-ask` (pg/store.py on projects/otel-demo); the "repo" arm was told not to.
+# tokens = the subagent's total tokens as the harness reports them, which
+# includes a large fixed prompt (tools and instructions) in every run.
+# correct = every required fact in harness/tasks.yaml appears in the ANSWER line.
+model: claude-opus-5-5
+date: '2026-12-14'
+runs:
+  - {task: T1-place-order,        arm: repo,  tokens: 60521, tool_calls: 3,  seconds: 18.0, correct: true}
+  - {task: T1-place-order,        arm: graph, tokens: 57759, tool_calls: 3,  seconds: 15.6, correct: true, note: "also named quote, reached through shipping"}
+  - {task: T2-catalog-dependents, arm: repo,  tokens: 63800, tool_calls: 10, seconds: 42.0, correct: true}
+  - {task: T2-catalog-dependents, arm: graph, tokens: 62855, tool_calls: 7,  seconds: 28.8, correct: true, note: "used the graph's origin labels to rule out agent (startup order only)"}
+  - {task: T3-ad-owner,           arm: repo,  tokens: 58239, tool_calls: 3,  seconds: 14.4, correct: true}
+  - {task: T3-ad-owner,           arm: graph, tokens: 57202, tool_calls: 3,  seconds: 14.0, correct: true}
+  - {task: T4-payment-flag,       arm: repo,  tokens: 58975, tool_calls: 3,  seconds: 15.4, correct: true}
+  - {task: T4-payment-flag,       arm: graph, tokens: 57884, tool_calls: 3,  seconds: 15.5, correct: true, note: "graph has no flag question; confirmed the flag in code"}
+  - {task: T5-kafka-consumers,    arm: repo,  tokens: 58950, tool_calls: 3,  seconds: 17.6, correct: true}
+  - {task: T5-kafka-consumers,    arm: graph, tokens: 58840, tool_calls: 3,  seconds: 15.4, correct: true}
+  - {task: T6-checkout-changes,   arm: repo,  tokens: 62981, tool_calls: 3,  seconds: 26.5, correct: true, note: "also counted #4392, a config-only chore"}
+  - {task: T6-checkout-changes,   arm: graph, tokens: 61875, tool_calls: 5,  seconds: 24.1, correct: true, note: "listed #4392 separately as borderline"}

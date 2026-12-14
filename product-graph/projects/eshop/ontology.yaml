@@ -1,0 +1,40 @@
+# eShop's project ontology (L2). It extends the core and never redefines it:
+# pg/ontology_check.py rejects a class or slot that reuses a core name.
+id: https://onto.example/projects/eshop/ontology
+name: eshop
+title: eShop project ontology
+version: 0.1.0
+prefixes:
+  linkml: https://w3id.org/linkml/
+  pg: https://onto.example/ontology/product/
+  eshopo: https://onto.example/projects/eshop/ontology/
+  eshop: https://onto.example/projects/eshop/
+  core: https://onto.example/core/
+  rdfs: http://www.w3.org/2000/01/rdf-schema#
+default_prefix: eshopo
+default_range: string
+imports:
+  - linkml:types
+  - ../../ontology/product
+
+classes:
+  IntegrationEvent:
+    is_a: Node
+    aliases: [event, message]
+    description: >-
+      A message one service publishes on the event bus and others subscribe to.
+      eShop's services coordinate an order through these rather than by calling
+      each other.
+    slots: [published_by, subscribed_by]
+    slot_usage:
+      published_by: {required: true}
+
+  ProjectGraph:
+    is_a: Graph
+    tree_root: true
+    attributes:
+      integration_events: {range: IntegrationEvent, multivalued: true, inlined_as_list: true}
+
+slots:
+  published_by: {range: Service, multivalued: true}
+  subscribed_by: {range: Service, multivalued: true}

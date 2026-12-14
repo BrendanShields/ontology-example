@@ -1,0 +1,8 @@
+# How pg/extract.py reads eShop. Hand-written.
+prefix: "eshop:"
+namespace: "https://onto.example/projects/eshop/"
+aspire_apphost: src/eShop.AppHost/AppHost.cs
+ignore_services: []
+service_kinds:
+  mobile-bff: infrastructure
+csharp_integration_events: true
