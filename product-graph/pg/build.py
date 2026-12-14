@@ -1,12 +1,14 @@
 """Build a project graph: merge authored and generated files, validate, store.
 
-    python -I pg/build.py projects/<name>
+    python -I pg/build.py projects/<name> [--repo <checkout>]
 
 1. Merge <project>/product.yaml (written by people) and generated.yaml (written
    by pg/extract.py) into one instance of the ontology's Graph class.
 2. Convert it to RDF with LinkML, so the RDF is exactly what the schema says.
 3. Validate it with the SHACL shapes generated from the schema (inference off).
 4. Write <project>/build/graph.ttl. pg/store.py loads it into Oxigraph.
+5. With --repo, rewrite the repo map (<project>/map/, pg/repomap.py) from the
+   same graph, so the map is never older than the graph it joins files to.
 """
 
 from __future__ import annotations
@@ -101,4 +103,15 @@ def build(project: Path) -> rdflib.Graph:
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]).resolve())
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("project")
+    ap.add_argument("--repo", help="the product's checkout: also rewrite its repo map")
+    a = ap.parse_args()
+    build(Path(a.project).resolve())
+    if a.repo:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import repomap
+
+        repomap.product_map(Path(a.repo).resolve(), Path(a.project).resolve())

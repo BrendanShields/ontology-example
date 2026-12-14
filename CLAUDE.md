@@ -33,7 +33,8 @@ same layer into another repository: `docs/adopting.md`.
 - `apps/<app>/src/<package>/domain/` is a domain layer: glossary vocabulary only, generated types only, no I/O.
 - `apps/<app>/tests/bounded/` runs the real code over every case within a bound, with mutants.
 - `packages/onto/` is the tooling behind `bin/onto`. `packages/onto/src/onto/templates/synced/` is generated.
-- `mods/` holds three Claude mods that draw `bin/onto view`.
+- `mods/` holds the Claude mods: three draw `bin/onto view`, `product-graph` draws the product graph.
+- `product-graph/` is the product-graph pilot. Its map is `product-graph/MAP.md`; what a file in a mapped product is for: `product-graph/claude-plugin/scripts/pgq.py where <file>`.
 
 ## Rules the hooks and gates enforce
 

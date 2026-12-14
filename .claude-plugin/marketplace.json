@@ -1,8 +1,10 @@
 {
   "name": "ontology-example",
-  "owner": { "name": "ontology-example" },
+  "owner": {
+    "name": "ontology-example"
+  },
   "metadata": {
-    "description": "Claude mods that draw the ontology layer of this monorepo: SDLC stage per task, the ontology, and the plan."
+    "description": "Claude mods that draw the ontology layer of this monorepo (SDLC stage per task, the ontology, the plan) and the product graph."
   },
   "plugins": [
     {
@@ -19,6 +21,16 @@
       "name": "work-plan",
       "source": "./mods/work-plan",
       "description": "The playbook steps and the typed plan under work/."
+    },
+    {
+      "name": "product-graph",
+      "source": "./mods/product-graph",
+      "description": "The product graph beside the conversation: what the file in hand is for, what it breaks, services ranked by blast radius."
+    },
+    {
+      "name": "pg",
+      "source": "./product-graph/claude-plugin",
+      "description": "Product graph commands and hooks: /pg:where, /pg:blast, /pg:slice, /pg:ask, /pg:map, /pg:build, and a note on each file Claude opens."
     }
   ]
 }

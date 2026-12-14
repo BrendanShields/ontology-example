@@ -1,0 +1,14 @@
+{
+  "description": "Tell Claude what a file is for, once per unit per session: at session start the map, on read the feature, on edit the blast radius.",
+  "hooks": {
+    "SessionStart": [
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/pgq.py\" hook SessionStart", "timeout": 5}]}
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/pgq.py\" hook PostToolUse", "timeout": 5}]
+      }
+    ]
+  }
+}
